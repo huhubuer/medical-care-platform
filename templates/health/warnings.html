@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}健康预警中心 - 智慧医养平台{% endblock %}
+{% block page_title %}健康预警中心{% endblock %}
+
+{% block content %}
+<div class="page-toolbar">
+  <form class="d-flex gap-2 align-items-center flex-wrap w-100" method="GET">
+    <select name="severity" class="form-select" style="width:140px;border-radius:8px;">
+      <option value="">全部等级</option>
+      <option value="low"      {% if severity=='low'      %}selected{% endif %}>低级预警</option>
+      <option value="medium"   {% if severity=='medium'   %}selected{% endif %}>中级预警</option>
+      <option value="high"     {% if severity=='high'     %}selected{% endif %}>高级预警</option>
+      <option value="critical" {% if severity=='critical' %}selected{% endif %}>危急预警</option>
+    </select>
+    <div class="form-check form-switch ms-2">
+      <input class="form-check-input" type="checkbox" id="resolvedSwitch"
+             name="resolved" value="1" onchange="this.form.submit()"
+             {% if resolved=='1' %}checked{% endif %}>
+      <label class="form-check-label" for="resolvedSwitch" style="font-size:13px;">显示已处置</label>
+    </div>
+    <button type="submit" class="btn btn-primary" style="border-radius:8px;">筛选</button>
+    <a href="{{ url_for('main.warnings') }}" class="btn btn-outline-secondary" style="border-radius:8px;">重置</a>
+    <span class="text-muted ms-auto" style="font-size:13px;">共 {{ pagination.total }} 条</span>
+  </form>
+</div>
+
+<div class="chart-card">
+  <table class="table table-hover mb-0">
+    <thead>
+      <tr>
+        <th class="ps-4">老人</th><th>预警类型</th><th>严重程度</th>
+        <th>预警内容</th><th>状态</th><th>发生时间</th><th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for w in pagination.items %}
+      <tr id="row-{{ w.id }}" class="{% if w.severity == 'critical' %}table-danger{% elif w.severity == 'high' %}table-warning{% endif %}">
+        <td class="ps-4">
+          <a href="{{ url_for('main.elderly_detail', eid=w.elderly_id) }}"
+             class="text-decoration-none fw-bold" style="color:#1565C0;">
+            {{ w.elderly.name if w.elderly else '—' }}
+          </a>
+        </td>
+        <td>
+          {% set type_icons = {'high_bp':'🩺','high_sugar':'🩸','low_spo2':'🫁','arrhythmia':'💓'} %}
+          {% set type_names = {'high_bp':'高血压预警','high_sugar':'高血糖预警','low_spo2':'低血氧预警','arrhythmia':'心律异常'} %}
+          <span style="font-size:13px;">
+            {{ type_icons.get(w.warning_type,'⚠') }}
+            {{ type_names.get(w.warning_type, w.warning_type) }}
+          </span>
+        </td>
+        <td>
+          <span class="badge rounded-pill severity-{{ w.severity }}" style="font-size:11px;padding:4px 10px;">
+            {{ {'low':'🟢 低级','medium':'🟡 中级','high':'🟠 高级','critical':'🔴 危急'}.get(w.severity, w.severity) }}
+          </span>
+        </td>
+        <td style="max-width:280px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          {{ w.message }}
+        </td>
+        <td>
+          {% if w.is_resolved %}
+            <span class="badge bg-success" style="font-size:11px;">✓ 已处置</span>
+          {% else %}
+            <span class="badge bg-warning text-dark" style="font-size:11px;">⏳ 待处置</span>
+          {% endif %}
+        </td>
+        <td style="font-size:12px;color:#666;">
+          {{ w.created_at.strftime('%Y-%m-%d %H:%M') if w.created_at else '—' }}
+        </td>
+        <td>
+          {% if not w.is_resolved %}
+          <button class="btn btn-sm btn-success" style="font-size:11px;padding:3px 10px;"
+                  onclick="resolveWarning({{ w.id }})">
+            <i class="bi bi-check-lg"></i> 处置
+          </button>
+          {% else %}
+          <span style="font-size:11px;color:#999;">
+            {{ w.resolved_at.strftime('%m-%d') if w.resolved_at else '' }}
+          </span>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="7" class="text-center py-5 text-muted">
+          <i class="bi bi-check-circle" style="font-size:40px;color:#4CAF50;display:block;margin-bottom:8px;"></i>
+          暂无符合条件的预警记录
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if pagination.pages > 1 %}
+  <div class="d-flex justify-content-center py-3">
+    <nav><ul class="pagination mb-0" style="font-size:13px;">
+      {% if pagination.has_prev %}
+      <li class="page-item">
+        <a class="page-link" href="?page={{ pagination.prev_num }}&severity={{ severity }}&resolved={{ resolved }}">上一页</a>
+      </li>
+      {% endif %}
+      {% for p in pagination.iter_pages(left_edge=2,right_edge=2,left_current=2,right_current=2) %}
+        {% if p %}
+          <li class="page-item {% if p==pagination.page %}active{% endif %}">
+            <a class="page-link" href="?page={{ p }}&severity={{ severity }}&resolved={{ resolved }}">{{ p }}</a>
+          </li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+      {% if pagination.has_next %}
+      <li class="page-item">
+        <a class="page-link" href="?page={{ pagination.next_num }}&severity={{ severity }}&resolved={{ resolved }}">下一页</a>
+      </li>
+      {% endif %}
+    </ul></nav>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function resolveWarning(wid) {
+  if (!confirm('确认将该预警标记为已处置？')) return;
+  fetch(`/warnings/${wid}/resolve`, { method: 'POST' })
+    .then(r => r.json())
+    .then(d => {
+      if (d.success) {
+        const row = document.getElementById('row-' + wid);
+        row.querySelector('td:nth-child(5)').innerHTML =
+          '<span class="badge bg-success" style="font-size:11px;">✓ 已处置</span>';
+        row.querySelector('td:last-child').innerHTML = '<span style="font-size:11px;color:#999;">刚刚</span>';
+        row.classList.remove('table-danger','table-warning');
+        showToast('预警已成功处置', 'success');
+      }
+    });
+}
+</script>
+{% endblock %}

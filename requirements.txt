@@ -1,0 +1,39 @@
+# 智慧医养大数据公共服务平台 - 依赖清单
+# ============================================================
+
+# Web框架
+Flask==3.0.3
+Flask-SQLAlchemy==3.1.1
+Flask-Login==0.6.3
+Werkzeug==3.0.3
+Jinja2==3.1.4
+
+# 数据库驱动
+PyMySQL==1.1.1       # MySQL驱动 (MySQL模式下启用)
+# pymysql需在config.py中配置MySQL连接串
+
+# 数据处理
+pandas==2.2.2
+numpy==1.26.4
+openpyxl==3.1.2      # Excel读写支持
+
+# 机器学习
+scikit-learn==1.5.0
+joblib==1.4.2
+
+# 数据可视化(后端)
+matplotlib==3.9.0
+seaborn==0.13.2
+
+# 数据采集
+requests==2.32.3
+beautifulsoup4==4.12.3
+lxml==5.2.2
+Scrapy==2.11.2       # 爬虫框架(可选,需单独安装)
+
+# 大数据(可选,需Hadoop/Spark环境)
+# pyspark==3.5.1     # 需要Java环境
+
+# 工具
+python-dotenv==1.0.1
+tqdm==4.66.4

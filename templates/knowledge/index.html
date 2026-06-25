@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}健康知识库 - 智慧医养平台{% endblock %}
+{% block page_title %}健康知识库{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <!-- 左侧分类 -->
+  <div class="col-xl-2 col-md-3">
+    <div class="chart-card p-3">
+      <div style="font-weight:700;color:#1a237e;font-size:13px;margin-bottom:12px;">
+        <i class="bi bi-tags-fill me-1"></i>文章分类
+      </div>
+      <a href="{{ url_for('main.knowledge') }}"
+         class="d-block py-2 px-3 mb-1 text-decoration-none rounded
+                {% if not current_category %}bg-primary text-white{% else %}text-dark hover-bg{% endif %}"
+         style="font-size:13px;">
+        全部文章
+      </a>
+      {% for cat, cnt in categories %}
+      <a href="{{ url_for('main.knowledge', category=cat) }}"
+         class="d-block py-2 px-3 mb-1 text-decoration-none rounded
+                {% if current_category == cat %}bg-primary text-white{% else %}text-dark{% endif %}"
+         style="font-size:13px;">
+        {{ cat }}
+        <span class="badge {% if current_category==cat %}bg-white text-primary{% else %}bg-light text-secondary{% endif %} float-end" style="font-size:10px;">{{ cnt }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- 文章列表 -->
+  <div class="col-xl-10 col-md-9">
+    <div class="row g-3">
+      {% for article in pagination.items %}
+      <div class="col-xl-4 col-md-6">
+        <div class="chart-card h-100" style="display:flex;flex-direction:column;">
+          <!-- 封面 -->
+          <div style="height:110px;background:linear-gradient(135deg,
+               {% if article.category == '高血压' %}#1565C0,#42A5F5
+               {% elif article.category == '糖尿病' %}#E65100,#FFA726
+               {% elif article.category == '心脑血管' %}#C62828,#EF5350
+               {% elif article.category == '老年保健' %}#2E7D32,#66BB6A
+               {% elif article.category == '用药指导' %}#4A148C,#AB47BC
+               {% else %}#37474F,#78909C{% endif %});
+               display:flex;align-items:center;justify-content:center;color:#fff;">
+            <div style="text-align:center;">
+              <i class="bi bi-{% if article.category == '高血压' %}heart-pulse-fill
+                {% elif article.category == '糖尿病' %}droplet-fill
+                {% elif article.category == '心脑血管' %}activity
+                {% elif article.category == '老年保健' %}person-heart
+                {% elif article.category == '用药指导' %}capsule-pill
+                {% else %}journal-medical{% endif %}" style="font-size:30px;"></i>
+              <div style="font-size:12px;margin-top:4px;opacity:.9;">{{ article.category }}</div>
+            </div>
+          </div>
+          <div class="p-3 d-flex flex-column" style="flex:1;">
+            <h6 class="mb-2" style="font-size:14px;font-weight:700;color:#1a237e;
+                        overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;
+                        -webkit-box-orient:vertical;">
+              {{ article.title }}
+            </h6>
+            <p style="font-size:12px;color:#666;line-height:1.6;
+                       overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;
+                       -webkit-box-orient:vertical;flex:1;">
+              {{ article.summary }}
+            </p>
+            <div class="d-flex align-items-center mt-2">
+              <span style="font-size:11px;color:#999;">
+                <i class="bi bi-eye me-1"></i>{{ article.view_count }} 阅读
+              </span>
+              <span style="font-size:11px;color:#999;margin-left:10px;">
+                <i class="bi bi-calendar me-1"></i>{{ article.created_at.strftime('%Y-%m-%d') if article.created_at else '' }}
+              </span>
+              <button class="btn btn-sm btn-outline-primary ms-auto"
+                      style="font-size:11px;padding:2px 10px;"
+                      onclick="readArticle({{ article.id }}, this)">
+                阅读
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <div class="col-12 text-center py-5 text-muted">
+        <i class="bi bi-book" style="font-size:48px;opacity:.3;display:block;margin-bottom:8px;"></i>
+        暂无文章
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if pagination.pages > 1 %}
+    <div class="d-flex justify-content-center mt-4">
+      <nav><ul class="pagination" style="font-size:13px;">
+        {% if pagination.has_prev %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ pagination.prev_num }}&category={{ current_category }}">上一页</a>
+        </li>
+        {% endif %}
+        {% for p in pagination.iter_pages(left_edge=2,right_edge=2,left_current=2,right_current=2) %}
+          {% if p %}
+            <li class="page-item {% if p==pagination.page %}active{% endif %}">
+              <a class="page-link" href="?page={{ p }}&category={{ current_category }}">{{ p }}</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+        {% if pagination.has_next %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ pagination.next_num }}&category={{ current_category }}">下一页</a>
+        </li>
+        {% endif %}
+      </ul></nav>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- 文章弹窗 -->
+<div class="modal fade" id="articleModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content" style="border-radius:16px;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold" id="articleTitle" style="color:#1a237e;"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" style="font-size:14px;line-height:2;color:#333;" id="articleContent"></div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 文章阅读弹窗（前端模拟，实际可加 /api/knowledge/<id> 接口）
+const articles = {
+  {% for a in pagination.items %}
+  {{ a.id }}: {
+    title: {{ a.title | tojson }},
+    content: {{ a.content | tojson if a.content else '""' }}
+  },
+  {% endfor %}
+};
+function readArticle(id, btn) {
+  const art = articles[id];
+  if (!art) return;
+  document.getElementById('articleTitle').textContent = art.title;
+  const content = art.content.replace(/\n/g, '<br>').replace(/(\d+[\.、])/g, '<br><strong>$1</strong>');
+  document.getElementById('articleContent').innerHTML = content;
+  new bootstrap.Modal(document.getElementById('articleModal')).show();
+}
+</script>
+{% endblock %}

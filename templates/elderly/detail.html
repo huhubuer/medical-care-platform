@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+{% block title %}{{ elderly.name }} - 老人档案详情{% endblock %}
+{% block page_title %}老人档案详情{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <!-- 左列：个人信息卡片 -->
+  <div class="col-xl-3">
+    <div class="chart-card mb-3">
+      <div class="p-4 text-center border-bottom">
+        <!-- 头像 -->
+        <div style="width:72px;height:72px;border-radius:50%;
+                    background:linear-gradient(135deg,#1565C0,#42A5F5);
+                    display:flex;align-items:center;justify-content:center;
+                    margin:0 auto 12px;font-size:28px;">
+          <i class="bi bi-person-fill text-white"></i>
+        </div>
+        <h5 class="mb-1 fw-bold" style="color:#1a237e;">{{ elderly.name }}</h5>
+        <div style="font-size:13px;color:#666;">{{ elderly.gender }} · {{ elderly.age }}岁</div>
+        <div class="mt-2">
+          {% if elderly.health_status == 'normal' %}
+            <span class="badge status-normal" style="font-size:12px;padding:5px 12px;">✓ 健康状态正常</span>
+          {% elif elderly.health_status == 'warning' %}
+            <span class="badge status-warning" style="font-size:12px;padding:5px 12px;">⚠ 健康预警</span>
+          {% else %}
+            <span class="badge status-critical" style="font-size:12px;padding:5px 12px;">🚨 危急状态</span>
+          {% endif %}
+        </div>
+      </div>
+      <div class="p-3" style="font-size:13px;">
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <span class="text-muted">身份证</span>
+          <span>{{ elderly.id_card[:6] }}****{{ elderly.id_card[-4:] if elderly.id_card else '—' }}</span>
+        </div>
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <span class="text-muted">联系电话</span>
+          <span>{{ elderly.phone or '—' }}</span>
+        </div>
+        <div class="py-2 border-bottom">
+          <div class="text-muted mb-1">家庭住址</div>
+          <div>{{ elderly.address or '—' }}</div>
+        </div>
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <span class="text-muted">紧急联系人</span>
+          <span>{{ elderly.emergency_contact or '—' }}（{{ elderly.emergency_relation or '' }}）</span>
+        </div>
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <span class="text-muted">紧急电话</span>
+          <span>{{ elderly.emergency_phone or '—' }}</span>
+        </div>
+        <div class="py-2 border-bottom">
+          <div class="text-muted mb-1">主要慢病</div>
+          {% for d in elderly.get_chronic_diseases() %}
+            <span class="badge bg-light text-secondary me-1 mb-1" style="font-size:11px;">{{ d }}</span>
+          {% else %}
+            <span class="text-muted">—</span>
+          {% endfor %}
+        </div>
+        <div class="d-flex justify-content-between py-2">
+          <span class="text-muted">照护等级</span>
+          <span>{{ {'self_care':'自理','semi':'半自理','full':'完全照护'}.get(elderly.care_level,'—') }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 责任医生 -->
+    {% if doctor %}
+    <div class="chart-card">
+      <div class="chart-header"><i class="bi bi-person-badge-fill" style="color:#1565C0;"></i><h6>责任医生</h6></div>
+      <div class="p-3" style="font-size:13px;">
+        <div class="fw-bold" style="color:#1a237e;">{{ doctor.name }}</div>
+        <div class="text-muted">{{ doctor.specialty }} · {{ doctor.title }}</div>
+        <div class="mt-2"><i class="bi bi-telephone me-1"></i>{{ doctor.phone or '—' }}</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- 右列：图表与记录 -->
+  <div class="col-xl-9">
+    <!-- 最新生命体征 -->
+    {% set lr = records[0] if records else None %}
+    {% if lr %}
+    <div class="row g-3 mb-3">
+      {% set vitals = [
+        ('收缩压', lr.systolic_bp, 'mmHg', '#1565C0', 140, 'bi-heart-pulse-fill'),
+        ('舒张压', lr.diastolic_bp, 'mmHg', '#1976D2', 90, 'bi-heart-pulse'),
+        ('心率', lr.heart_rate, 'bpm', '#26C6DA', 100, 'bi-activity'),
+        ('血糖', lr.blood_sugar, 'mmol/L', '#FF9800', 7.0, 'bi-droplet-fill'),
+        ('血氧', lr.spo2, '%', '#66BB6A', 95, 'bi-lungs-fill'),
+        ('BMI', lr.bmi, '', '#9C27B0', 28, 'bi-person-fill'),
+      ] %}
+      {% for label, val, unit, color, threshold, icon in vitals %}
+      <div class="col-xl-2 col-4">
+        <div style="background:#fff;border-radius:10px;padding:14px 12px;text-align:center;
+                    box-shadow:0 2px 8px rgba(0,0,0,.06);">
+          <i class="bi {{ icon }}" style="color:{{ color }};font-size:18px;"></i>
+          <div style="font-size:20px;font-weight:700;color:{{ color }};margin:4px 0 0;">
+            {{ val or '—' }}
+          </div>
+          <div style="font-size:10px;color:#999;">{{ unit }}</div>
+          <div style="font-size:11px;color:#666;margin-top:2px;">{{ label }}</div>
+          {% if val and val >= threshold %}
+            <div style="font-size:10px;color:#E53935;margin-top:2px;">⚠ 偏高</div>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- 健康趋势图表（知识点5：ECharts）-->
+    <div class="chart-card mb-3">
+      <div class="chart-header">
+        <i class="bi bi-graph-up" style="color:#1565C0;"></i>
+        <h6>近期健康指标趋势</h6>
+        <span style="font-size:12px;color:#999;margin-left:auto;">最近 {{ records|length }} 条记录</span>
+      </div>
+      <div class="chart-body">
+        <div id="chart-vitals-trend" style="height:300px;"></div>
+      </div>
+    </div>
+
+    <!-- 健康雷达图 -->
+    <div class="row g-3 mb-3">
+      <div class="col-md-5">
+        <div class="chart-card">
+          <div class="chart-header">
+            <i class="bi bi-reception-4" style="color:#2E7D32;"></i>
+            <h6>健康综合评估雷达</h6>
+          </div>
+          <div class="chart-body">
+            <div id="chart-radar" style="height:220px;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-7">
+        <div class="chart-card h-100">
+          <div class="chart-header">
+            <i class="bi bi-exclamation-triangle-fill" style="color:#E65100;"></i>
+            <h6>最新预警记录</h6>
+          </div>
+          <div style="overflow-y:auto;max-height:220px;">
+            <table class="table table-sm mb-0">
+              <thead>
+                <tr><th class="ps-3">类型</th><th>严重度</th><th>内容</th><th>时间</th></tr>
+              </thead>
+              <tbody>
+                {% for w in warnings %}
+                <tr>
+                  <td class="ps-3" style="font-size:12px;">
+                    {{ {'high_bp':'高血压','high_sugar':'高血糖','low_spo2':'低血氧'}.get(w.warning_type,w.warning_type) }}
+                  </td>
+                  <td>
+                    <span class="badge severity-{{ w.severity }}" style="font-size:10px;">
+                      {{ {'low':'低','medium':'中','high':'高','critical':'危急'}.get(w.severity,'') }}
+                    </span>
+                  </td>
+                  <td style="font-size:11px;color:#555;max-width:160px;
+                             overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                    {{ w.message }}
+                  </td>
+                  <td style="font-size:10px;color:#999;">
+                    {{ w.created_at.strftime('%m-%d') if w.created_at else '' }}
+                  </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-center py-3 text-muted">暂无预警</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 历史健康记录表 -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-table" style="color:#1565C0;"></i>
+        <h6>历史健康记录</h6>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th class="ps-4">记录时间</th><th>收缩压</th><th>舒张压</th>
+              <th>心率</th><th>血糖</th><th>体温</th><th>血氧</th><th>BMI</th><th>来源</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in records %}
+            <tr>
+              <td class="ps-4" style="font-size:12px;">{{ r.record_date.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td style="font-size:12px;">
+                <span style="color:{% if r.systolic_bp and r.systolic_bp>=140 %}#E53935{% else %}#333{% endif %};">
+                  {{ r.systolic_bp or '—' }}
+                </span>
+              </td>
+              <td style="font-size:12px;">{{ r.diastolic_bp or '—' }}</td>
+              <td style="font-size:12px;">{{ r.heart_rate|int if r.heart_rate else '—' }}</td>
+              <td style="font-size:12px;">
+                <span style="color:{% if r.blood_sugar and r.blood_sugar>=7.0 %}#E65100{% else %}#333{% endif %};">
+                  {{ r.blood_sugar or '—' }}
+                </span>
+              </td>
+              <td style="font-size:12px;">{{ r.body_temp or '—' }}</td>
+              <td style="font-size:12px;">
+                <span style="color:{% if r.spo2 and r.spo2<95 %}#E53935{% else %}#333{% endif %};">
+                  {{ r.spo2 or '—' }}
+                </span>
+              </td>
+              <td style="font-size:12px;">{{ r.bmi or '—' }}</td>
+              <td>
+                <span class="badge bg-light text-secondary" style="font-size:10px;">
+                  {{ {'device':'设备','manual':'手录','hospital':'医院'}.get(r.source,'') }}
+                </span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 从Jinja2模板传入数据（知识点2：Flask + Jinja2）
+const trendDates  = {{ trend_dates  | safe }};
+const trendSys    = {{ trend_sys    | safe }};
+const trendDias   = {{ trend_dias   | safe }};
+const trendSugar  = {{ trend_sugar  | safe }};
+const trendHr     = {{ trend_hr     | safe }};
+
+// ① 生命体征趋势多折线图（知识点5：ECharts）
+(function() {
+  const chart = echarts.init(document.getElementById('chart-vitals-trend'));
+  chart.setOption({
+    tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+    legend: { data: ['收缩压','舒张压','血糖','心率'], top: 4, right: 10,
+              textStyle: { fontSize: 11 } },
+    grid: { top: 36, right: 60, bottom: 36, left: 56 },
+    xAxis: { type: 'category', data: trendDates,
+             axisLabel: { fontSize: 10, rotate: 30 } },
+    yAxis: [
+      { type: 'value', name: 'mmHg/bpm', axisLabel: { fontSize: 10 } },
+      { type: 'value', name: 'mmol/L', min: 2, max: 15, axisLabel: { fontSize: 10 } }
+    ],
+    series: [
+      { name: '收缩压', type: 'line', smooth: true, yAxisIndex: 0,
+        data: trendSys, lineStyle: { color: '#1565C0', width: 2 },
+        itemStyle: { color: '#1565C0' }, symbol: 'none',
+        markLine: { data:[{yAxis:140}], lineStyle:{color:'#E53935',type:'dashed'} }
+      },
+      { name: '舒张压', type: 'line', smooth: true, yAxisIndex: 0,
+        data: trendDias, lineStyle: { color: '#42A5F5', width: 1.5 },
+        itemStyle: { color: '#42A5F5' }, symbol: 'none'
+      },
+      { name: '血糖', type: 'line', smooth: true, yAxisIndex: 1,
+        data: trendSugar, lineStyle: { color: '#FF9800', width: 2 },
+        itemStyle: { color: '#FF9800' }, symbol: 'none',
+        markLine: { data:[{yAxis:7.0}], lineStyle:{color:'#E65100',type:'dashed'} }
+      },
+      { name: '心率', type: 'line', smooth: true, yAxisIndex: 0,
+        data: trendHr, lineStyle: { color: '#26C6DA', width: 1.5, type: 'dashed' },
+        itemStyle: { color: '#26C6DA' }, symbol: 'none'
+      },
+    ]
+  });
+  window.addEventListener('resize', () => chart.resize());
+})();
+
+// ② 健康综合评估雷达图
+(function() {
+  const chart = echarts.init(document.getElementById('chart-radar'));
+  // 根据最新记录归一化为0-100分
+  const sys   = trendSys.length   ? trendSys[trendSys.length-1]   : 130;
+  const sugar = trendSugar.length ? trendSugar[trendSugar.length-1] : 6;
+  const hr    = trendHr.length    ? trendHr[trendHr.length-1]     : 75;
+  const bpScore    = Math.max(0, 100 - Math.max(0, sys - 120) * 2);
+  const sugarScore = Math.max(0, 100 - Math.max(0, sugar - 5) * 10);
+  const hrScore    = Math.max(0, hr >= 60 && hr <= 100 ? 90 : 60);
+  const mobilityScore = 75;
+  const mindScore     = 80;
+  const overallScore = Math.round((bpScore+sugarScore+hrScore+mobilityScore+mindScore)/5);
+
+  chart.setOption({
+    tooltip: {},
+    radar: {
+      radius: '68%',
+      indicator: [
+        { name: '血压', max: 100 }, { name: '血糖', max: 100 },
+        { name: '心率', max: 100 }, { name: '行动力', max: 100 },
+        { name: '认知力', max: 100 },
+      ],
+      axisName: { color: '#555', fontSize: 11 }
+    },
+    series: [{
+      type: 'radar',
+      data: [{
+        value: [bpScore, sugarScore, hrScore, mobilityScore, mindScore],
+        name: '健康评分',
+        areaStyle: { color: 'rgba(21,101,192,.2)' },
+        lineStyle: { color: '#1565C0', width: 2 },
+        itemStyle: { color: '#1565C0' },
+        label: { show: true, formatter: v => v.value, fontSize: 10 }
+      }]
+    }],
+    graphic: [{
+      type: 'text', left: 'center', top: '42%',
+      style: {
+        text: `综合\n${overallScore}分`,
+        fill: '#1565C0', font: 'bold 13px Microsoft YaHei',
+        textAlign: 'center'
+      }
+    }]
+  });
+  window.addEventListener('resize', () => chart.resize());
+})();
+</script>
+{% endblock %}

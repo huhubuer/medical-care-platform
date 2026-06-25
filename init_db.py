@@ -1,0 +1,368 @@
+"""
+知识点1：MySQL结构化数据存储 - 数据库初始化 & 样本数据填充
+=============================================================
+运行方式：python init_db.py
+会自动创建所有表并插入演示数据（50位老人、健康记录、预警等）
+"""
+import sys
+import os
+import json
+import random
+from datetime import datetime, date, timedelta
+
+sys.path.insert(0, os.path.dirname(__file__))
+
+from app_factory import create_app
+from models import (db, User, Region, MedicalInstitution, Doctor,
+                    Elderly, HealthRecord, HealthWarning,
+                    KnowledgeArticle, ServiceProvider)
+
+app = create_app('development')
+
+# ─── 随机种子，保证可复现 ───────────────────────────────────────
+random.seed(42)
+
+# ─── 常量 ────────────────────────────────────────────────────────
+MALE_NAMES = ['王建国', '李志远', '张大山', '刘德华', '陈国强', '赵民', '孙宝贵',
+               '周文远', '吴国栋', '郑志刚', '何文广', '冯大海', '高明远', '韩进忠',
+               '唐国宝', '曹志明', '许德胜', '邓国平', '谢大成', '钱国华']
+FEMALE_NAMES = ['王秀英', '李秋梅', '张玉兰', '刘淑华', '陈桂花', '赵翠云', '孙桂英',
+                '周淑珍', '吴秀珍', '郑桂兰', '何淑芳', '冯秀荣', '高丽萍', '韩玉梅',
+                '唐凤英', '曹秀英', '许桂珍', '邓淑英', '谢秀云', '钱桂荣']
+CHRONIC_DISEASES_POOL = ['高血压', '糖尿病', '冠心病', '慢性支气管炎', '骨质疏松',
+                          '脑梗后遗症', '慢性肾病', '高血脂', '心房颤动', '帕金森病']
+SPECIALTIES = ['老年科', '心血管内科', '内分泌科', '全科', '神经内科']
+TITLES = ['主任医师', '副主任医师', '主治医师', '住院医师']
+INST_TYPES = [
+    ('三甲医院', 'hospital'), ('社区卫生服务中心', 'community_health'),
+    ('养老院', 'nursing_home'), ('康复医院', 'clinic')
+]
+KNOWLEDGE_CATEGORIES = ['高血压', '糖尿病', '心脑血管', '老年保健', '用药指导', '康复护理']
+
+
+def make_regions():
+    """创建5级行政区划样本"""
+    regions = []
+    data = [
+        ('广东省', '广州市', '天河区', '天园街道', '天园社区'),
+        ('广东省', '广州市', '越秀区', '东山街道', '东风社区'),
+        ('广东省', '深圳市', '南山区', '粤海街道', '科技园社区'),
+        ('广东省', '深圳市', '福田区', '华强北街道', '华强北社区'),
+        ('北京市',  '北京市', '朝阳区', '三里屯街道', '三里屯社区'),
+        ('北京市',  '北京市', '海淀区', '中关村街道', '中关村社区'),
+        ('上海市',  '上海市', '浦东新区', '陆家嘴街道', '陆家嘴社区'),
+        ('上海市',  '上海市', '静安区', '静安寺街道', '静安社区'),
+        ('四川省', '成都市', '锦江区', '盐市口街道', '盐市口社区'),
+        ('四川省', '成都市', '武侯区', '高升桥街道', '高升桥社区'),
+    ]
+    for i, (prov, city, dist, street, comm) in enumerate(data, start=1):
+        r = Region(
+            code=f'{10000 + i:06d}',
+            province=prov, city=city, district=dist,
+            street=street, community=comm, level=5
+        )
+        regions.append(r)
+    db.session.add_all(regions)
+    db.session.flush()
+    return regions
+
+
+def make_institutions(regions):
+    """创建医疗机构样本"""
+    insts = []
+    names = ['广州市天河区人民医院', '深圳市南山区医院', '北京朝阳医院',
+             '上海浦东医院', '成都市锦江区卫生院',
+             '天河区社区卫生服务中心', '越秀区养老服务中心',
+             '海淀区康复医院', '浦东康复护理院', '武侯区养老中心']
+    for i, (nm, (lvl, tp)) in enumerate(zip(names, INST_TYPES * 3)):
+        inst = MedicalInstitution(
+            name=nm, inst_type=tp, level=lvl,
+            address=f'{nm}路{random.randint(1,200)}号',
+            region_id=regions[i % len(regions)].id,
+            phone=f'020-{random.randint(10000000,99999999)}',
+            longitude=round(113.0 + random.uniform(0, 3), 4),
+            latitude=round(23.0 + random.uniform(0, 2), 4),
+            bed_count=random.randint(50, 500),
+            rating=round(random.uniform(3.5, 5.0), 1)
+        )
+        insts.append(inst)
+    db.session.add_all(insts)
+    db.session.flush()
+    return insts
+
+
+def make_doctors(insts):
+    """创建医生样本"""
+    doctors = []
+    all_names = MALE_NAMES[:10] + FEMALE_NAMES[:10]
+    for i in range(20):
+        u = User(
+            username=f'doctor{i+1:02d}',
+            name=all_names[i],
+            role='doctor',
+            phone=f'138{random.randint(10000000,99999999)}'
+        )
+        u.set_password('doctor123')
+        db.session.add(u)
+        db.session.flush()
+        d = Doctor(
+            name=all_names[i],
+            specialty=random.choice(SPECIALTIES),
+            title=random.choice(TITLES),
+            institution_id=insts[i % len(insts)].id,
+            phone=u.phone,
+            user_id=u.id
+        )
+        doctors.append(d)
+    db.session.add_all(doctors)
+    db.session.flush()
+    return doctors
+
+
+def make_elderly(regions, doctors, insts, n=60):
+    """创建老人档案样本"""
+    elderly_list = []
+    for i in range(n):
+        is_male = random.random() > 0.45
+        name = random.choice(MALE_NAMES if is_male else FEMALE_NAMES)
+        age = random.randint(60, 95)
+        birth = date.today().replace(year=date.today().year - age)
+
+        # 患慢性病数量与年龄正相关
+        num_diseases = random.choices([0, 1, 2, 3], weights=[20, 35, 30, 15])[0]
+        diseases = random.sample(CHRONIC_DISEASES_POOL, num_diseases)
+
+        status = 'normal'
+        if num_diseases >= 2 or age >= 80:
+            status = random.choice(['warning', 'normal'])
+        if num_diseases >= 3:
+            status = random.choice(['warning', 'critical'])
+
+        e = Elderly(
+            name=f'{name}{i+1}',
+            id_card=f'44010{random.randint(1000000000000,9999999999999)}',
+            gender='男' if is_male else '女',
+            birth_date=birth, age=age,
+            phone=f'136{random.randint(10000000,99999999)}',
+            address=f'广州市天河区XX路{random.randint(1,200)}号',
+            region_id=regions[i % len(regions)].id,
+            emergency_contact=f'联系人{i+1}',
+            emergency_phone=f'137{random.randint(10000000,99999999)}',
+            emergency_relation=random.choice(['儿子', '女儿', '配偶', '孙子']),
+            doctor_id=doctors[i % len(doctors)].id,
+            institution_id=insts[i % len(insts)].id,
+            health_status=status,
+            care_level=random.choice(['self_care', 'semi', 'full']),
+            chronic_diseases=json.dumps(diseases, ensure_ascii=False),
+            device_id=f'DEV{10001 + i:05d}'
+        )
+        elderly_list.append(e)
+    db.session.add_all(elderly_list)
+    db.session.flush()
+    return elderly_list
+
+
+def make_health_records(elderly_list, days=90):
+    """
+    知识点1：MySQL结构化数据存储
+    为每位老人生成近90天健康记录，模拟IoT设备上传
+    """
+    records_all = []
+    warnings_all = []
+
+    for e in elderly_list:
+        has_hyper = '高血压' in (e.get_chronic_diseases())
+        has_dm = '糖尿病' in (e.get_chronic_diseases())
+
+        for day_offset in range(days, 0, -3):   # 每3天一条记录
+            record_date = datetime.now() - timedelta(days=day_offset)
+
+            # ── 血压 ──────────────────────────────────────────────
+            base_sys = 150 if has_hyper else 120
+            sys_bp = round(base_sys + random.gauss(0, 10), 1)
+            dias_bp = round(sys_bp * 0.65 + random.gauss(0, 5), 1)
+
+            # ── 血糖 ──────────────────────────────────────────────
+            base_sugar = 8.5 if has_dm else 5.2
+            sugar = round(base_sugar + random.gauss(0, 0.8), 1)
+
+            # ── 心率 ──────────────────────────────────────────────
+            hr = round(random.gauss(75, 8), 0)
+
+            # ── 体温 ──────────────────────────────────────────────
+            temp = round(36.5 + random.gauss(0, 0.3), 1)
+
+            # ── 血氧 ──────────────────────────────────────────────
+            spo2 = round(random.gauss(97, 1.5), 1)
+            spo2 = max(88.0, min(100.0, spo2))
+
+            # ── 体重 / BMI ────────────────────────────────────────
+            weight = round(random.gauss(65, 10), 1)
+            height = round(random.gauss(165, 8), 1)
+            bmi = round(weight / (height / 100) ** 2, 1)
+
+            rec = HealthRecord(
+                elderly_id=e.id,
+                record_date=record_date,
+                source=random.choice(['device', 'device', 'device', 'manual']),
+                systolic_bp=sys_bp,
+                diastolic_bp=dias_bp,
+                heart_rate=hr,
+                blood_sugar=sugar,
+                body_temp=temp,
+                weight=weight,
+                height=height,
+                bmi=bmi,
+                spo2=spo2,
+                steps=random.randint(500, 8000),
+                device_id=e.device_id
+            )
+            records_all.append(rec)
+
+    db.session.add_all(records_all)
+    db.session.flush()
+
+    # ── 自动生成预警 ──────────────────────────────────────────────
+    THRESHOLDS = {
+        'systolic_bp': 140, 'diastolic_bp': 90,
+        'blood_sugar': 7.0, 'spo2': 95, 'heart_rate_high': 100
+    }
+    for rec in records_all:
+        if rec.systolic_bp and rec.systolic_bp >= THRESHOLDS['systolic_bp']:
+            sev = 'critical' if rec.systolic_bp >= 160 else 'medium'
+            warnings_all.append(HealthWarning(
+                elderly_id=rec.elderly_id, record_id=rec.id,
+                warning_type='high_bp', severity=sev,
+                message=f'收缩压 {rec.systolic_bp} mmHg，超过正常范围，请及时关注！',
+                is_resolved=random.random() > 0.4
+            ))
+        if rec.blood_sugar and rec.blood_sugar >= THRESHOLDS['blood_sugar']:
+            warnings_all.append(HealthWarning(
+                elderly_id=rec.elderly_id, record_id=rec.id,
+                warning_type='high_sugar', severity='medium',
+                message=f'空腹血糖 {rec.blood_sugar} mmol/L，偏高，建议复查饮食。',
+                is_resolved=random.random() > 0.5
+            ))
+        if rec.spo2 and rec.spo2 < THRESHOLDS['spo2']:
+            sev = 'critical' if rec.spo2 < 90 else 'high'
+            warnings_all.append(HealthWarning(
+                elderly_id=rec.elderly_id, record_id=rec.id,
+                warning_type='low_spo2', severity=sev,
+                message=f'血氧饱和度 {rec.spo2}%，低于安全阈值，请立即处置！',
+                is_resolved=random.random() > 0.3
+            ))
+
+    db.session.add_all(warnings_all)
+
+
+def make_knowledge():
+    """创建健康知识库样本"""
+    articles = [
+        ('老年高血压的日常管理', '高血压',
+         '老年高血压指60岁以上人群收缩压≥140mmHg和（或）舒张压≥90mmHg。日常注意低盐饮食、适当运动、规律作息、坚持服药。',
+         '老年高血压是最常见的慢性病之一，患病率超50%。老年人血压波动大，需每日监测并记录。饮食建议每日食盐少于6克，增加钾的摄入（蔬菜水果）。运动以散步、太极拳为宜，每次20~30分钟。切勿擅自停药。'),
+        ('糖尿病老人的饮食指导', '糖尿病',
+         '糖尿病饮食控制是基础治疗手段，科学饮食有助于稳定血糖。',
+         '糖尿病饮食应做到：1）主食定量，每餐不超过二两；2）多吃蔬菜，少吃水果；3）优质蛋白（鱼肉、豆腐）替代肥肉；4）严格控制甜食和含糖饮料；5）规律用餐，不漏餐。血糖监测建议：空腹目标4.4~7.0mmol/L，餐后2小时<10.0mmol/L。'),
+        ('预防老年跌倒的五大措施', '老年保健',
+         '跌倒是老年人伤残的主要原因，正确预防可大幅降低风险。',
+         '1. 居家改造：地面防滑、光线充足、浴室装扶手；2. 适量锻炼：平衡训练（单脚站立）、下肢肌力训练；3. 合理用药：部分降压药和安眠药会增加跌倒风险；4. 视力矫正：定期检查视力，配戴合适眼镜；5. 营养补充：补充钙和维生素D，预防骨质疏松。'),
+        ('冠心病患者的自我管理', '心脑血管',
+         '冠心病患者需长期坚持治疗和生活方式干预。',
+         '冠心病自我管理要点：1）规律服药（阿司匹林、他汀类）；2）识别急性发作信号（胸痛、憋气、大汗）；3）随身携带急救药物（硝酸甘油）；4）避免过度劳累和情绪激动；5）戒烟限酒；6）每日监测血压和心率；7）定期门诊复查。'),
+        ('常见老年用药注意事项', '用药指导',
+         '老年人肝肾功能减退，用药需特别谨慎，合理用药是健康保证。',
+         '老年人用药原则：1）少用药（≤5种）；2）从小剂量开始；3）注意药物相互作用；4）定期评估用药合理性；5）不擅自停药或加药；6）定期监测肾功能和电解质；7）服药困难时可与医生商量改变剂型；8）使用日历式药盒减少漏服。'),
+        ('脑梗后的康复训练指导', '康复护理',
+         '脑梗后科学康复可最大程度恢复功能，改善生活质量。',
+         '脑梗后康复应在发病后24~48小时内尽早开始：1）肢体功能：被动活动→主动活动→站立→行走，循序渐进；2）言语训练：每日30分钟，从简单词汇到句子；3）认知训练：数字游戏、记忆训练；4）日常生活：穿衣、进食自我照顾训练；5）心理支持：防治抑郁，家属积极参与；6）预防复发：控制血压、血糖、血脂。'),
+    ]
+    items = []
+    for title, cat, summary, content in articles:
+        for j in range(4):      # 每类4篇文章
+            items.append(KnowledgeArticle(
+                title=f'{title}（{j+1}）' if j > 0 else title,
+                category=cat,
+                summary=summary,
+                content=content,
+                tags=f'{cat},老年,健康',
+                source='平台编辑',
+                view_count=random.randint(50, 2000)
+            ))
+    db.session.add_all(items)
+
+
+def make_service_providers(regions):
+    """创建养老服务商样本"""
+    types = ['居家上门', '日托', '全托', '生活辅助']
+    providers = []
+    names = ['阳光养老服务', '爱心居家护理', '健康之家养老', '暖心护理中心',
+             '安康养老服务', '颐和养老院', '幸福晚年服务', '乐龄生活服务']
+    for i, name in enumerate(names):
+        providers.append(ServiceProvider(
+            name=name,
+            service_type=types[i % len(types)],
+            address=f'广州市天河区XX路{i+1}号',
+            region_id=regions[i % len(regions)].id,
+            phone=f'020-{random.randint(10000000,99999999)}',
+            capacity=random.randint(20, 200),
+            current_count=random.randint(5, 80),
+            rating=round(random.uniform(3.8, 5.0), 1)
+        ))
+    db.session.add_all(providers)
+
+
+def init_database():
+    """主初始化函数"""
+    with app.app_context():
+        print('🗄️  正在创建数据库表...')
+        db.create_all()
+
+        # 检查是否已初始化
+        if User.query.count() > 0:
+            print('⚠️  数据库已有数据，跳过初始化。如需重置，请删除数据库文件后重试。')
+            return
+
+        print('👤 创建管理员账号...')
+        admin = User(username='admin', name='系统管理员', role='admin',
+                     email='admin@medical-care.com', phone='13800000000')
+        admin.set_password('admin123')
+        db.session.add(admin)
+
+        print('🗺️  创建行政区划...')
+        regions = make_regions()
+
+        print('🏥 创建医疗机构...')
+        insts = make_institutions(regions)
+
+        print('👨‍⚕️ 创建医生信息...')
+        doctors = make_doctors(insts)
+
+        print('👴 创建老人档案（60人）...')
+        elderly_list = make_elderly(regions, doctors, insts, n=60)
+
+        print('📊 生成健康记录（约1800条）...')
+        make_health_records(elderly_list, days=90)
+
+        print('📚 创建健康知识库...')
+        make_knowledge()
+
+        print('🏠 创建养老服务商...')
+        make_service_providers(regions)
+
+        db.session.commit()
+        print('\n✅ 数据库初始化完成！')
+        print('=' * 45)
+        print(f'  老人档案：{Elderly.query.count()} 条')
+        print(f'  健康记录：{HealthRecord.query.count()} 条')
+        print(f'  健康预警：{HealthWarning.query.count()} 条')
+        print(f'  知识文章：{KnowledgeArticle.query.count()} 篇')
+        print(f'  医疗机构：{MedicalInstitution.query.count()} 家')
+        print('=' * 45)
+        print('\n🌐 启动服务：python app.py')
+        print('🔑 管理员账号：admin / admin123')
+        print('🔑 医生账号：doctor01~doctor20 / doctor123')
+
+
+if __name__ == '__main__':
+    init_database()

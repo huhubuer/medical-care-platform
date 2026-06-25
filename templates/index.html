@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 - 智慧医养大数据公共服务平台</title>
+  <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap-icons/1.11.1/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0D47A1 0%, #1976D2 40%, #42A5F5 100%);
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Microsoft YaHei', sans-serif;
+    }
+    .login-wrap {
+      display: flex; width: 900px; max-width: 95vw;
+      border-radius: 20px; overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,.3);
+    }
+    /* 左侧品牌区 */
+    .login-left {
+      width: 420px; flex-shrink: 0;
+      background: rgba(255,255,255,.15);
+      backdrop-filter: blur(10px);
+      padding: 50px 40px;
+      display: flex; flex-direction: column; justify-content: center;
+      color: #fff;
+    }
+    .login-left .brand-icon {
+      width: 70px; height: 70px; border-radius: 18px;
+      background: rgba(255,255,255,.25);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 32px; margin-bottom: 24px;
+    }
+    .login-left h1 { font-size: 22px; font-weight: 800; line-height: 1.4; margin-bottom: 12px; }
+    .login-left p { font-size: 14px; opacity: .85; line-height: 1.8; margin-bottom: 28px; }
+    .feature-item { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .feature-item .fi { width: 32px; height: 32px; border-radius: 8px;
+                        background: rgba(255,255,255,.2);
+                        display: flex; align-items: center; justify-content: center; }
+    .feature-item span { font-size: 13px; opacity: .9; }
+
+    /* 右侧登录区 */
+    .login-right {
+      flex: 1; background: #fff; padding: 50px 40px;
+      display: flex; flex-direction: column; justify-content: center;
+    }
+    .login-right h2 { font-size: 24px; font-weight: 700; color: #1a237e; margin-bottom: 6px; }
+    .login-right .subtitle { color: #666; font-size: 14px; margin-bottom: 32px; }
+    .form-floating label { color: #999; font-size: 14px; }
+    .form-control {
+      border-radius: 10px; border: 1.5px solid #e0e0e0;
+      font-size: 15px; height: 52px;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .form-control:focus {
+      border-color: #1565C0; box-shadow: 0 0 0 3px rgba(21,101,192,.15);
+    }
+    .btn-login {
+      height: 52px; border-radius: 10px; font-size: 16px; font-weight: 700;
+      background: linear-gradient(135deg, #1565C0, #1976D2);
+      border: none; letter-spacing: 2px;
+      transition: all .2s;
+    }
+    .btn-login:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(21,101,192,.4); }
+    .demo-accounts { background: #f5f7ff; border-radius: 10px; padding: 14px 18px; margin-top: 20px; }
+    .demo-accounts .title { font-size: 12px; font-weight: 700; color: #5c6bc0; margin-bottom: 8px; }
+    .demo-accounts code { font-size: 12px; color: #1a237e; }
+    @media(max-width:768px) { .login-left { display: none; } }
+  </style>
+</head>
+<body>
+<div class="login-wrap">
+  <!-- 左侧品牌 -->
+  <div class="login-left">
+    <div class="brand-icon">
+      <i class="bi bi-heart-pulse-fill text-white"></i>
+    </div>
+    <h1>智慧医养<br>大数据公共服务平台</h1>
+    <p>汇聚社会各方智慧，为适龄老人提供专业、高效、便捷和安全的健康养老服务。</p>
+    <div class="feature-item">
+      <div class="fi"><i class="bi bi-activity text-white" style="font-size:14px;"></i></div>
+      <span>实时健康监测与智能预警</span>
+    </div>
+    <div class="feature-item">
+      <div class="fi"><i class="bi bi-robot text-white" style="font-size:14px;"></i></div>
+      <span>AI驱动慢病风险预测</span>
+    </div>
+    <div class="feature-item">
+      <div class="fi"><i class="bi bi-diagram-3 text-white" style="font-size:14px;"></i></div>
+      <span>省市县乡村五级覆盖网络</span>
+    </div>
+    <div class="feature-item">
+      <div class="fi"><i class="bi bi-lightning-charge text-white" style="font-size:14px;"></i></div>
+      <span>Hadoop + Spark 大数据分析</span>
+    </div>
+  </div>
+
+  <!-- 右侧登录表单 -->
+  <div class="login-right">
+    <h2>欢迎登录</h2>
+    <p class="subtitle">请使用平台账号登录系统</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ 'danger' if cat=='danger' else cat }} alert-dismissible fade show mb-3">
+            {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('main.login') }}">
+      <div class="form-floating mb-3">
+        <input type="text" class="form-control" id="username" name="username"
+               placeholder="用户名" required autofocus value="{{ request.form.get('username','') }}">
+        <label for="username"><i class="bi bi-person me-1"></i>用户名</label>
+      </div>
+      <div class="form-floating mb-4">
+        <input type="password" class="form-control" id="password" name="password"
+               placeholder="密码" required>
+        <label for="password"><i class="bi bi-lock me-1"></i>密码</label>
+      </div>
+      <button type="submit" class="btn btn-login btn-primary w-100 text-white">
+        <i class="bi bi-box-arrow-in-right me-2"></i>登 录
+      </button>
+    </form>
+
+    <div class="demo-accounts">
+      <div class="title">🔑 演示账号</div>
+      <div class="d-flex gap-3 flex-wrap">
+        <div><code>管理员: admin / admin123</code></div>
+        <div><code>医生: doctor01 / doctor123</code></div>
+      </div>
+      <div style="font-size:11px;color:#999;margin-top:6px;">
+        首次使用请先运行 <code>python init_db.py</code> 初始化数据库
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

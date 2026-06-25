@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}老人档案 - 智慧医养平台{% endblock %}
+{% block page_title %}老人档案管理{% endblock %}
+
+{% block content %}
+<!-- 搜索工具栏 -->
+<div class="page-toolbar">
+  <form class="d-flex gap-2 align-items-center flex-wrap w-100" method="GET">
+    <div style="position:relative;flex:1;min-width:200px;">
+      <i class="bi bi-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#999;"></i>
+      <input type="text" name="q" class="form-control" placeholder="搜索老人姓名..."
+             value="{{ keyword }}" style="padding-left:36px;border-radius:8px;">
+    </div>
+    <select name="status" class="form-select" style="width:140px;border-radius:8px;">
+      <option value="">全部状态</option>
+      <option value="normal" {% if status=='normal' %}selected{% endif %}>正常</option>
+      <option value="warning" {% if status=='warning' %}selected{% endif %}>预警</option>
+      <option value="critical" {% if status=='critical' %}selected{% endif %}>危急</option>
+    </select>
+    <button type="submit" class="btn btn-primary" style="border-radius:8px;">
+      <i class="bi bi-search me-1"></i>查询
+    </button>
+    <a href="{{ url_for('main.elderly_list') }}" class="btn btn-outline-secondary" style="border-radius:8px;">
+      重置
+    </a>
+    <span class="text-muted ms-auto" style="font-size:13px;">
+      共 {{ pagination.total }} 人
+    </span>
+  </form>
+</div>
+
+<!-- 老人列表 -->
+<div class="chart-card">
+  <table class="table table-hover mb-0">
+    <thead>
+      <tr>
+        <th class="ps-4">#</th>
+        <th>姓名</th><th>性别</th><th>年龄</th><th>健康状态</th>
+        <th>主要慢病</th><th>责任医生</th><th>最新记录</th>
+        <th>联系电话</th><th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in pagination.items %}
+      {% set latest = e.latest_record() %}
+      <tr>
+        <td class="ps-4 text-muted" style="font-size:12px;">{{ e.id }}</td>
+        <td>
+          <a href="{{ url_for('main.elderly_detail', eid=e.id) }}"
+             class="text-decoration-none fw-bold" style="color:#1565C0;">
+            {{ e.name }}
+          </a>
+        </td>
+        <td>
+          <i class="bi bi-{{ 'gender-male text-primary' if e.gender=='男' else 'gender-female text-danger' }}"></i>
+          {{ e.gender }}
+        </td>
+        <td>{{ e.age }}岁</td>
+        <td>
+          {% if e.health_status == 'normal' %}
+            <span class="badge status-normal rounded-pill" style="font-size:11px;">✓ 正常</span>
+          {% elif e.health_status == 'warning' %}
+            <span class="badge status-warning rounded-pill" style="font-size:11px;">⚠ 预警</span>
+          {% else %}
+            <span class="badge status-critical rounded-pill" style="font-size:11px;">🚨 危急</span>
+          {% endif %}
+        </td>
+        <td style="font-size:12px;">
+          {% set diseases = e.get_chronic_diseases() %}
+          {% if diseases %}
+            {% for d in diseases[:2] %}
+              <span class="badge bg-light text-secondary me-1" style="font-size:10px;">{{ d }}</span>
+            {% endfor %}
+            {% if diseases|length > 2 %}
+              <span style="font-size:10px;color:#999;">+{{ diseases|length - 2 }}</span>
+            {% endif %}
+          {% else %}
+            <span class="text-muted">—</span>
+          {% endif %}
+        </td>
+        <td style="font-size:12px;">
+          {% if e.assigned_doctor %}
+            {{ e.assigned_doctor.name }}
+            <br><span style="font-size:10px;color:#999;">{{ e.assigned_doctor.specialty }}</span>
+          {% else %}—{% endif %}
+        </td>
+        <td style="font-size:12px;">
+          {% if latest %}
+            <div>收缩压: <strong>{{ latest.systolic_bp }}</strong> mmHg</div>
+            <div>血糖: <strong>{{ latest.blood_sugar }}</strong> mmol/L</div>
+            <div style="color:#999;font-size:10px;">{{ latest.record_date.strftime('%m-%d %H:%M') }}</div>
+          {% else %}—{% endif %}
+        </td>
+        <td style="font-size:12px;color:#555;">{{ e.phone or '—' }}</td>
+        <td>
+          <a href="{{ url_for('main.elderly_detail', eid=e.id) }}"
+             class="btn btn-sm btn-outline-primary" style="font-size:11px;padding:3px 10px;">
+            详情
+          </a>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="10" class="text-center py-5 text-muted">
+          <i class="bi bi-people" style="font-size:40px;opacity:.3;display:block;margin-bottom:8px;"></i>
+          暂无老人档案数据
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <!-- 分页 -->
+  {% if pagination.pages > 1 %}
+  <div class="d-flex justify-content-center py-3">
+    <nav>
+      <ul class="pagination mb-0" style="font-size:13px;">
+        {% if pagination.has_prev %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ pagination.prev_num }}&q={{ keyword }}&status={{ status }}">上一页</a>
+        </li>
+        {% endif %}
+        {% for p in pagination.iter_pages(left_edge=2, right_edge=2, left_current=2, right_current=2) %}
+          {% if p %}
+            <li class="page-item {% if p == pagination.page %}active{% endif %}">
+              <a class="page-link" href="?page={{ p }}&q={{ keyword }}&status={{ status }}">{{ p }}</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+        {% if pagination.has_next %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ pagination.next_num }}&q={{ keyword }}&status={{ status }}">下一页</a>
+        </li>
+        {% endif %}
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

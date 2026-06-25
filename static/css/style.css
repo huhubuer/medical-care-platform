@@ -1,0 +1,67 @@
+/* 全局自定义样式补充 */
+
+/* 渐变色文字 */
+.text-gradient {
+  background: linear-gradient(135deg, #1565C0, #42A5F5);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* hover背景 */
+.hover-bg:hover { background: #f5f7ff !important; }
+
+/* 表格单元格 font-weight */
+.fw-600 { font-weight: 600; }
+
+/* 自定义滚动条 */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #f0f4f8; }
+::-webkit-scrollbar-thumb { background: #bdbdbd; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #1565C0; }
+
+/* 统计卡片悬浮效果 */
+.stat-card {
+  transition: transform .2s, box-shadow .2s;
+  cursor: default;
+}
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0,0,0,.1) !important;
+}
+
+/* 图表卡片悬浮效果 */
+.chart-card {
+  transition: box-shadow .2s;
+}
+.chart-card:hover {
+  box-shadow: 0 6px 20px rgba(0,0,0,.1) !important;
+}
+
+/* 加载动画 */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 状态指示器 */
+.online-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #4CAF50;
+  display: inline-block;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(76,175,80,.5); }
+  50%       { box-shadow: 0 0 0 6px rgba(76,175,80,.0); }
+}
+
+/* 严重度徽章 */
+.severity-low      { background: #E3F2FD; color: #1565C0; border-radius: 20px; padding: 2px 10px; }
+.severity-medium   { background: #FFF8E1; color: #F57F17; border-radius: 20px; padding: 2px 10px; }
+.severity-high     { background: #FBE9E7; color: #BF360C; border-radius: 20px; padding: 2px 10px; }
+.severity-critical { background: #FCE4EC; color: #880E4F; border-radius: 20px; padding: 2px 10px; }
+
+/* 健康状态徽章 */
+.status-normal   { background: #E8F5E9; color: #2E7D32; border-radius: 20px; padding: 3px 12px; }
+.status-warning  { background: #FFF3E0; color: #E65100; border-radius: 20px; padding: 3px 12px; }
+.status-critical { background: #FFEBEE; color: #B71C1C; border-radius: 20px; padding: 3px 12px; }

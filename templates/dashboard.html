@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+{% block title %}综合仪表盘 - 智慧医养平台{% endblock %}
+{% block page_title %}综合仪表盘{% endblock %}
+
+{% block content %}
+<!-- ══ 统计卡片行 ══════════════════════════════════════════ -->
+<div class="row g-3 mb-4">
+  <div class="col-xl-3 col-sm-6">
+    <div class="stat-card">
+      <div class="icon-box" style="background:#E3F2FD;">
+        <i class="bi bi-people-fill" style="color:#1565C0;"></i>
+      </div>
+      <div>
+        <div class="stat-value" style="color:#1565C0;">{{ total_elderly }}</div>
+        <div class="stat-label">在册老人总数</div>
+        <div class="stat-trend text-success"><i class="bi bi-arrow-up-short"></i>五级覆盖网络</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-sm-6">
+    <div class="stat-card">
+      <div class="icon-box" style="background:#FFF3E0;">
+        <i class="bi bi-bell-fill" style="color:#E65100;"></i>
+      </div>
+      <div>
+        <div class="stat-value" style="color:#E65100;">{{ warning_count }}</div>
+        <div class="stat-label">待处理健康预警</div>
+        <div class="stat-trend text-danger"><i class="bi bi-exclamation-circle"></i> 需及时响应</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-sm-6">
+    <div class="stat-card">
+      <div class="icon-box" style="background:#E8F5E9;">
+        <i class="bi bi-clipboard2-pulse-fill" style="color:#2E7D32;"></i>
+      </div>
+      <div>
+        <div class="stat-value" style="color:#2E7D32;">{{ today_records }}</div>
+        <div class="stat-label">今日健康记录</div>
+        <div class="stat-trend text-muted">IoT设备实时上传</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-sm-6">
+    <div class="stat-card">
+      <div class="icon-box" style="background:#F3E5F5;">
+        <i class="bi bi-hospital-fill" style="color:#6A1B9A;"></i>
+      </div>
+      <div>
+        <div class="stat-value" style="color:#6A1B9A;">{{ institution_count }}</div>
+        <div class="stat-label">接入医疗机构</div>
+        <div class="stat-trend text-muted">医养资源联通</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 图表区域（知识点5：ECharts数据可视化）══════════════════ -->
+<div class="row g-3 mb-4">
+  <!-- 图表1：近30天健康趋势折线图 -->
+  <div class="col-xl-8">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-graph-up" style="color:#1565C0;"></i>
+        <h6>全平台近30天健康趋势</h6>
+        <span class="badge bg-primary ms-auto" style="font-size:10px;">实时更新</span>
+      </div>
+      <div class="chart-body">
+        <div id="chart-health-trend" class="chart-container" style="height:280px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 图表2：慢病分布饼图 -->
+  <div class="col-xl-4">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-pie-chart-fill" style="color:#E65100;"></i>
+        <h6>慢病分布</h6>
+      </div>
+      <div class="chart-body">
+        <div id="chart-disease-pie" class="chart-container" style="height:280px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- 图表3：年龄分布渐变柱状图 -->
+  <div class="col-xl-5">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-bar-chart-fill" style="color:#2E7D32;"></i>
+        <h6>老人年龄分布</h6>
+      </div>
+      <div class="chart-body">
+        <div id="chart-age-bar" class="chart-container" style="height:240px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 图表4：预警类型分布 -->
+  <div class="col-xl-4">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-exclamation-triangle-fill" style="color:#F57F17;"></i>
+        <h6>预警类型分布</h6>
+      </div>
+      <div class="chart-body">
+        <div id="chart-warning-type" class="chart-container" style="height:240px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 图表5：预警7日趋势 -->
+  <div class="col-xl-3">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-activity" style="color:#880E4F;"></i>
+        <h6>近7天预警趋势</h6>
+      </div>
+      <div class="chart-body">
+        <div id="chart-warning-trend" class="chart-container" style="height:240px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 最新预警列表 ══════════════════════════════════════════ -->
+<div class="chart-card">
+  <div class="chart-header">
+    <i class="bi bi-list-ul" style="color:#1565C0;"></i>
+    <h6>最新未处理预警</h6>
+    <a href="{{ url_for('main.warnings') }}" class="btn btn-sm btn-outline-primary ms-auto"
+       style="font-size:12px;">查看全部</a>
+  </div>
+  <div class="p-0">
+    <table class="table table-hover mb-0">
+      <thead>
+        <tr>
+          <th class="ps-4">老人姓名</th><th>预警类型</th>
+          <th>严重程度</th><th>预警内容</th><th>时间</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for w in latest_warnings %}
+        <tr>
+          <td class="ps-4">
+            <a href="{{ url_for('main.elderly_detail', eid=w.elderly_id) }}"
+               class="text-decoration-none fw-600" style="color:#1565C0;">
+              {{ w.elderly.name if w.elderly else '-' }}
+            </a>
+          </td>
+          <td>
+            <span class="badge rounded-pill"
+                  style="background:#E3F2FD;color:#1565C0;font-size:11px;">
+              {{ {'high_bp':'高血压','high_sugar':'高血糖','low_spo2':'低血氧',
+                  'arrhythmia':'心律异常'}.get(w.warning_type, w.warning_type) }}
+            </span>
+          </td>
+          <td>
+            <span class="badge rounded-pill severity-{{ w.severity }}"
+                  style="font-size:11px;">
+              {{ {'low':'低','medium':'中','high':'高','critical':'危急'}.get(w.severity, w.severity) }}
+            </span>
+          </td>
+          <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;">
+            {{ w.message }}
+          </td>
+          <td style="font-size:12px;color:#666;">
+            {{ w.created_at.strftime('%m-%d %H:%M') if w.created_at else '-' }}
+          </td>
+          <td>
+            <button class="btn btn-sm btn-outline-success"
+                    style="font-size:11px;padding:2px 10px;"
+                    onclick="resolveWarning({{ w.id }}, this)">
+              处置
+            </button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center py-4 text-muted">暂无未处理预警</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ══ ECharts 可视化（知识点5）══════════════════════════════════
+const warningDates = {{ recent_warnings | map(attribute='date') | list | tojson }};
+const warningCounts = {{ recent_warnings | map(attribute='count') | list | tojson }};
+
+// ① 健康趋势折线图（异步加载）
+fetch('/api/chart/health-trend')
+  .then(r => r.json())
+  .then(data => {
+    const chart = echarts.init(document.getElementById('chart-health-trend'));
+    chart.setOption({
+      tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+      legend: { data: ['平均收缩压(mmHg)', '平均血糖(mmol/L)'],
+                top: 0, right: 0, textStyle: { fontSize: 12 } },
+      grid: { top: 36, right: 20, bottom: 36, left: 56 },
+      xAxis: { type: 'category', data: data.dates,
+               axisLabel: { fontSize: 11 } },
+      yAxis: [
+        { type: 'value', name: 'mmHg', min: 100, max: 180,
+          axisLabel: { fontSize: 11 } },
+        { type: 'value', name: 'mmol/L', min: 4, max: 12,
+          axisLabel: { fontSize: 11 } }
+      ],
+      series: [
+        { name: '平均收缩压(mmHg)', type: 'line', smooth: true,
+          yAxisIndex: 0, data: data.avg_sys,
+          lineStyle: { color: '#1565C0', width: 2.5 },
+          itemStyle: { color: '#1565C0' },
+          areaStyle: { color: { type:'linear', x:0,y:0,x2:0,y2:1,
+            colorStops:[{offset:0,color:'rgba(21,101,192,.2)'},{offset:1,color:'rgba(21,101,192,.02)'}]}},
+          markLine: { data: [{ yAxis: 140, name: '警戒线' }],
+                      lineStyle: { color: '#E53935', type: 'dashed' } }
+        },
+        { name: '平均血糖(mmol/L)', type: 'line', smooth: true,
+          yAxisIndex: 1, data: data.avg_sugar,
+          lineStyle: { color: '#FF9800', width: 2.5 },
+          itemStyle: { color: '#FF9800' },
+          areaStyle: { color: { type:'linear', x:0,y:0,x2:0,y2:1,
+            colorStops:[{offset:0,color:'rgba(255,152,0,.15)'},{offset:1,color:'rgba(255,152,0,.02)'}]}},
+        }
+      ]
+    });
+    window.addEventListener('resize', () => chart.resize());
+  });
+
+// ② 慢病分布饼图
+fetch('/api/chart/disease-distribution')
+  .then(r => r.json())
+  .then(data => {
+    const chart = echarts.init(document.getElementById('chart-disease-pie'));
+    chart.setOption({
+      tooltip: { trigger: 'item', formatter: '{b}: {c}人 ({d}%)' },
+      legend: { bottom: 0, left: 'center', type: 'scroll',
+                textStyle: { fontSize: 11 } },
+      series: [{
+        type: 'pie', radius: ['40%', '65%'],
+        center: ['50%', '45%'],
+        data: data,
+        label: { show: true, formatter: '{b}\n{d}%', fontSize: 11 },
+        itemStyle: { borderRadius: 6, borderWidth: 2, borderColor: '#fff' },
+        color: ['#1565C0','#42A5F5','#26C6DA','#66BB6A','#FFA726','#EF5350','#AB47BC','#78909C']
+      }]
+    });
+    window.addEventListener('resize', () => chart.resize());
+  });
+
+// ③ 年龄分布渐变柱状图
+fetch('/api/chart/age-distribution')
+  .then(r => r.json())
+  .then(data => {
+    const chart = echarts.init(document.getElementById('chart-age-bar'));
+    chart.setOption({
+      tooltip: { trigger: 'axis', formatter: '{b}岁：{c}人' },
+      grid: { top: 16, right: 16, bottom: 36, left: 48 },
+      xAxis: { type: 'category', data: data.labels, axisLabel: { fontSize: 11 } },
+      yAxis: { type: 'value', axisLabel: { fontSize: 11 } },
+      series: [{
+        type: 'bar', data: data.data, barWidth: '55%',
+        itemStyle: {
+          borderRadius: [6, 6, 0, 0],
+          color: (params) => {
+            const grad = {type:'linear',x:0,y:0,x2:0,y2:1,
+              colorStops:[
+                {offset:0, color:'#42A5F5'},
+                {offset:1, color:'#1565C0'}
+              ]};
+            return grad;
+          }
+        },
+        label: { show: true, position: 'top', fontSize: 11, color: '#1565C0' }
+      }]
+    });
+    window.addEventListener('resize', () => chart.resize());
+  });
+
+// ④ 预警类型水平柱状图
+fetch('/api/chart/warning-stats')
+  .then(r => r.json())
+  .then(data => {
+    const chart = echarts.init(document.getElementById('chart-warning-type'));
+    chart.setOption({
+      tooltip: { trigger: 'axis' },
+      grid: { top: 10, right: 16, bottom: 10, left: 80, containLabel: true },
+      xAxis: { type: 'value', axisLabel: { fontSize: 10 } },
+      yAxis: { type: 'category', data: data.map(d=>d.type),
+               axisLabel: { fontSize: 11 } },
+      series: [{
+        type: 'bar', data: data.map(d=>d.count), barWidth: 16,
+        itemStyle: {
+          borderRadius: [0,6,6,0],
+          color: (params) => {
+            const colors = ['#EF5350','#FF9800','#FFA726','#42A5F5'];
+            return colors[params.dataIndex % colors.length];
+          }
+        },
+        label: { show: true, position: 'right', fontSize: 11 }
+      }]
+    });
+    window.addEventListener('resize', () => chart.resize());
+  });
+
+// ⑤ 近7天预警趋势迷你折线
+(function() {
+  const chart = echarts.init(document.getElementById('chart-warning-trend'));
+  chart.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { top: 10, right: 10, bottom: 24, left: 36 },
+    xAxis: { type: 'category', data: warningDates,
+             axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', minInterval: 1, axisLabel: { fontSize: 10 } },
+    series: [{
+      type: 'line', smooth: true, data: warningCounts,
+      symbol: 'circle', symbolSize: 6,
+      lineStyle: { color: '#E91E63', width: 2 },
+      itemStyle: { color: '#E91E63' },
+      areaStyle: { color: { type:'linear', x:0,y:0,x2:0,y2:1,
+        colorStops:[{offset:0,color:'rgba(233,30,99,.25)'},{offset:1,color:'rgba(233,30,99,.02)'}]}}
+    }]
+  });
+  window.addEventListener('resize', () => chart.resize());
+})();
+
+// ── 处置预警 ──────────────────────────────────────────────
+function resolveWarning(wid, btn) {
+  fetch(`/warnings/${wid}/resolve`, { method: 'POST' })
+    .then(r => r.json())
+    .then(d => {
+      if (d.success) {
+        btn.closest('tr').remove();
+        showToast('预警已处置', 'success');
+      }
+    });
+}
+</script>
+{% endblock %}
