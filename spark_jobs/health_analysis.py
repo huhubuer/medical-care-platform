@@ -585,6 +585,8 @@ def run_spark_mllib_regression():
 def _create_mock_spark_df(spark):
     """创建模拟数据 DataFrame（不依赖数据库）"""
     import random
+    from datetime import datetime, timedelta
+    base_date = datetime(2025, 6, 1)
     data = []
     for i in range(500):
         data.append((
@@ -597,9 +599,10 @@ def _create_mock_spark_df(spark):
             round(random.gauss(75, 10), 1),
             round(random.gauss(97, 2), 1),
             round(random.gauss(24, 4), 1),
+            (base_date + timedelta(days=random.randint(0, 13))).strftime('%Y-%m-%d'),
         ))
     columns = ['elderly_id', 'age', 'gender', 'systolic_bp', 'diastolic_bp',
-               'blood_sugar', 'heart_rate', 'spo2', 'bmi']
+               'blood_sugar', 'heart_rate', 'spo2', 'bmi', 'record_date']
     return spark.createDataFrame(data, columns)
 
 

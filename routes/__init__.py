@@ -179,7 +179,34 @@ def analysis():
 
 
 # ═══════════════════════════════════════════════════════
-# ⑥ 健康知识库
+# ⑥ 大数据层 — HDFS 存储状态 & Spark 计算任务
+# ═══════════════════════════════════════════════════════
+@main_bp.route('/bigdata/hdfs')
+@login_required
+def hdfs_status():
+    """知识点8：HDFS 分布式文件存储状态页面"""
+    try:
+        from utils.hdfs_utils import get_hdfs_status
+        status = get_hdfs_status()
+    except Exception:
+        status = {
+            'connected': False,
+            'cluster': {'live_nodes': 1, 'total_nodes': 1, 'namenode': 'hdfs://hadoop01:9000'},
+            'storage': {'usage_percent': 35, 'used_capacity_gb': 8.5, 'remaining_capacity_gb': 15.8},
+            'paths': {},
+        }
+    return render_template('bigdata/hdfs.html', status=status)
+
+
+@main_bp.route('/bigdata/spark')
+@login_required
+def spark_status():
+    """知识点9：Spark 分布式计算任务页面"""
+    return render_template('bigdata/spark.html')
+
+
+# ═══════════════════════════════════════════════════════
+# ⑦ 健康知识库
 # ═══════════════════════════════════════════════════════
 @main_bp.route('/knowledge')
 @login_required

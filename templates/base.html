@@ -182,10 +182,12 @@
   </a>
 
   <div class="nav-section-label">大数据层</div>
-  <a class="nav-link text-opacity-75" href="#" title="需Hadoop环境">
+  <a class="nav-link {% if request.endpoint=='main.hdfs_status' %}active{% endif %} text-opacity-100"
+     href="{{ url_for('main.hdfs_status') }}">
     <i class="bi bi-hdd-stack-fill"></i> HDFS存储状态
   </a>
-  <a class="nav-link text-opacity-75" href="#" title="需Spark环境">
+  <a class="nav-link {% if request.endpoint=='main.spark_status' %}active{% endif %} text-opacity-100"
+     href="{{ url_for('main.spark_status') }}">
     <i class="bi bi-lightning-charge-fill"></i> Spark计算任务
   </a>
 
