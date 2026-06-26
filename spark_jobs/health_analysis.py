@@ -6,48 +6,76 @@
 作业三：disease_prediction       - Spark MLlib 聚类分析
 作业四：mllib_regression_analysis- Spark MLlib 回归分析（新增）
 
-运行方式：
-  # 本地模式（无需集群）
-  spark-submit --master local[*] spark_jobs/health_analysis.py
+运行方式（在 Linux VM 上，通过 spark-submit 提交到 YARN 集群）：
 
-  # YARN集群模式
+  # YARN 集群模式（推荐）
   spark-submit --master yarn --deploy-mode cluster \
-    --num-executors 3 --executor-memory 2g \
+    --num-executors 3 --executor-memory 2g --executor-cores 2 \
     spark_jobs/health_analysis.py
 
+  # Spark Standalone 模式
+  spark-submit --master spark://hadoop01:7077 \
+    --deploy-mode client \
+    spark_jobs/health_analysis.py
+
+  # 交互模式（直接选作业）
+  python3 spark_jobs/health_analysis.py
+
 环境要求：
-  pip install pyspark
-  Java 8/11 已安装并配置 JAVA_HOME
+  - Linux VM 上已安装 PySpark + Java 8/11
+  - Hadoop YARN 或 Spark Standalone 已启动
+  - HDFS 已可访问（hdfs://hadoop01:9000）
 """
 import os
 import sys
 import json
 from datetime import datetime, timedelta
 
-# ─── 本地开发时将父目录加入路径 ──────────────────────────────────
+# ─── 将父目录加入路径 ──────────────────────────────────────────
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 
-def get_spark_session(app_name: str = 'MedicalCareAnalysis'):
+def get_spark_session(app_name: str = 'MedicalCareAnalysis',
+                      master: str = None):
     """
-    创建 SparkSession（本地模式）
-    生产环境：修改 master 为 yarn 或 spark://master:7077
+    创建 SparkSession，连接 Linux VM 上的 Spark 集群。
+
+    master 优先级：
+      1. 参数传入
+      2. 环境变量 SPARK_MASTER
+      3. 默认 spark://hadoop01:7077（VM Standalone）
     """
+    from pyspark.sql import SparkSession
+
+    if master is None:
+        master = os.environ.get('SPARK_MASTER', 'spark://hadoop01:7077')
+
+    print(f'   Spark Master: {master}')
+
+    # 尝试加载 config，失败则用硬编码的 VM 地址
     try:
-        from pyspark.sql import SparkSession
-        spark = (SparkSession.builder
-                 .appName(app_name)
-                 .master('local[*]')
-                 .config('spark.sql.shuffle.partitions', '4')
-                 .config('spark.driver.memory', '2g')
-                 .config('spark.ui.showConsoleProgress', 'false')
-                 .getOrCreate())
-        spark.sparkContext.setLogLevel('WARN')
-        return spark
-    except ImportError:
-        print('⚠️  PySpark未安装，请运行：pip install pyspark')
-        print('   （同时需要安装Java 8/11并配置JAVA_HOME）')
-        return None
+        from config import DevelopmentConfig
+        cfg = DevelopmentConfig()
+        print(f'   HDFS NameNode: {cfg.HDFS_NAMENODE}')
+    except Exception:
+        pass
+
+    builder = (SparkSession.builder
+               .appName(app_name)
+               .master(master)
+               .config('spark.sql.shuffle.partitions', '8')
+               .config('spark.driver.memory', '2g')
+               .config('spark.executor.memory', '2g')
+               .config('spark.executor.cores', '2')
+               .config('spark.dynamicAllocation.enabled', 'false')
+               .config('spark.ui.showConsoleProgress', 'true')
+               .config('spark.sql.adaptive.enabled', 'true')
+               .config('spark.sql.adaptive.coalescePartitions.enabled', 'true'))
+
+    spark = builder.getOrCreate()
+    spark.sparkContext.setLogLevel('WARN')
+    print(f'   Spark UI: {spark.sparkContext.uiWebUrl}')
+    return spark
 
 
 # ═══════════════════════════════════════════════════════
@@ -66,9 +94,6 @@ def run_health_trend_analysis():
     print('=' * 55)
 
     spark = get_spark_session('HealthTrendAnalysis')
-    if not spark:
-        _demo_spark_code_explanation()
-        return
 
     from pyspark.sql import functions as F
     from pyspark.sql.types import (StructType, StructField,
@@ -203,8 +228,6 @@ def run_batch_health_report():
     print('=' * 55)
 
     spark = get_spark_session('BatchHealthReport')
-    if not spark:
-        return
     sc = spark.sparkContext
 
     # ── 模拟原始数据（JSON格式，实际来自HDFS）────────────────────
@@ -318,8 +341,6 @@ def run_spark_mllib_clustering():
     print('=' * 55)
 
     spark = get_spark_session('HealthClustering')
-    if not spark:
-        return
 
     from pyspark.ml.clustering import KMeans
     from pyspark.ml.feature import VectorAssembler, StandardScaler as SparkScaler
@@ -372,9 +393,6 @@ def run_spark_mllib_regression():
     print('=' * 55)
 
     spark = get_spark_session('HealthRegressionAnalysis')
-    if not spark:
-        _demo_regression_explanation()
-        return
 
     from pyspark.ml.regression import (LinearRegression,
                                        RandomForestRegressor,
@@ -558,40 +576,7 @@ def run_spark_mllib_regression():
     print('\n🏁 Spark MLlib 回归分析作业完成！')
 
 
-def _demo_regression_explanation():
-    """无Spark环境时打印回归作业核心代码说明"""
-    print("""
-  ⚠️  PySpark未安装，以下是MLlib回归作业的核心代码说明：
 
-  【线性回归示例】
-  from pyspark.ml.regression import LinearRegression
-  from pyspark.ml.feature import VectorAssembler, StandardScaler
-  from pyspark.ml import Pipeline
-
-  assembler = VectorAssembler(inputCols=['age','bmi','heart_rate','blood_sugar'],
-                               outputCol='features_raw')
-  scaler    = StandardScaler(inputCol='features_raw', outputCol='features')
-  lr        = LinearRegression(featuresCol='features', labelCol='systolic_bp',
-                                maxIter=100, regParam=0.1)
-  pipeline  = Pipeline(stages=[assembler, scaler, lr])
-  model     = pipeline.fit(train_df)
-  pred      = model.transform(test_df)
-
-  【随机森林回归示例】
-  from pyspark.ml.regression import RandomForestRegressor
-  rf = RandomForestRegressor(featuresCol='features', labelCol='blood_sugar',
-                              numTrees=50, maxDepth=5)
-
-  【模型评估】
-  from pyspark.ml.evaluation import RegressionEvaluator
-  evaluator = RegressionEvaluator(labelCol='label', metricName='rmse')
-  rmse = evaluator.evaluate(predictions)     # 均方根误差
-  evaluator.setMetricName('r2')
-  r2   = evaluator.evaluate(predictions)     # 决定系数
-
-  【安装命令】
-  pip install pyspark
-    """)
 
 
 # ─────────────────────────────────────────────────────────────────
@@ -618,53 +603,20 @@ def _create_mock_spark_df(spark):
     return spark.createDataFrame(data, columns)
 
 
-def _demo_spark_code_explanation():
-    """在无Spark环境时打印代码说明"""
-    print("""
-  ⚠️ PySpark未安装，以下是Spark作业的核心代码说明：
-
-  【RDD操作示例】
-  rdd = sc.parallelize(health_records)
-  rdd.map(lambda r: (r['month'], r))          # 转换
-     .groupByKey()                            # 分组
-     .mapValues(lambda v: aggregate(list(v))) # 聚合
-     .sortBy(lambda x: x[0])                 # 排序
-     .collect()                               # 行动
-
-  【DataFrame操作示例】
-  df.filter(col('systolic_bp') >= 140)
-    .groupBy('age_group')
-    .agg(avg('systolic_bp'), count('*'))
-    .orderBy('age_group')
-    .show()
-
-  【安装命令】
-  pip install pyspark
-  （需要 Java 8/11，配置 JAVA_HOME 环境变量）
-    """)
-
-
 # ─────────────────────────────────────────────────────────────────
-# 作业主入口
+# 作业主入口（支持 spark-submit 自动执行全部作业）
 # ─────────────────────────────────────────────────────────────────
 if __name__ == '__main__':
-    print('选择要运行的 Spark 作业:')
-    print('  1. 健康趋势分析（DataFrame API）')
-    print('  2. 批量健康报告（RDD API）')
-    print('  3. MLlib 聚类分析')
-    print('  4. MLlib 回归分析（线性回归 / 随机森林回归 / GBT）')
-    choice = input('请输入编号 (1/2/3/4，回车默认全部运行): ').strip()
+    print('=' * 55)
+    print('  🚀 Spark 健康数据分析 — 连接 Linux VM 集群')
+    print(f'     Spark Master: {os.environ.get("SPARK_MASTER", "spark://hadoop01:7077")}')
+    print('=' * 55)
 
-    if choice == '1':
-        run_health_trend_analysis()
-    elif choice == '2':
-        run_batch_health_report()
-    elif choice == '3':
-        run_spark_mllib_clustering()
-    elif choice == '4':
-        run_spark_mllib_regression()
-    else:
-        run_health_trend_analysis()
-        run_batch_health_report()
-        run_spark_mllib_clustering()
-        run_spark_mllib_regression()
+    run_health_trend_analysis()
+    run_batch_health_report()
+    run_spark_mllib_clustering()
+    run_spark_mllib_regression()
+
+    print('\n' + '=' * 55)
+    print('  ✅ 全部 Spark 作业完成！')
+    print('=' * 55)
