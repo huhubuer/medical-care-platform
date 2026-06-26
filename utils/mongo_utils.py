@@ -259,6 +259,23 @@ def get_mongo() -> MongoManager:
     return _mongo_manager
 
 
+def get_mongo_stats() -> Dict[str, Any]:
+    """
+    供 Flask API 调用的统计接口
+    返回各集合的文档数量 + 连接状态
+    """
+    try:
+        mongo = get_mongo()
+        if mongo._db is None:
+            return {'connected': False, 'collections': {}}
+        return {
+            'connected': True,
+            'collections': mongo.get_collection_stats(),
+        }
+    except Exception as e:
+        return {'connected': False, 'error': str(e), 'collections': {}}
+
+
 # ─────────────────────────────────────────────────────────────────
 # 演示入口（可直接运行此文件测试）
 # ─────────────────────────────────────────────────────────────────

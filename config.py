@@ -15,6 +15,14 @@ VM 关键地址：
 """
 import os
 
+try:
+    from dotenv import load_dotenv
+    # 自动加载项目根目录下的 .env 文件（不影响 .env.example）
+    load_dotenv(os.path.join(os.path.dirname(__file__), '.env'))
+except ImportError:
+    # python-dotenv 未安装时不影响功能
+    pass
+
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
 

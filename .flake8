@@ -1,0 +1,27 @@
+[flake8]
+max-line-length = 120
+max-complexity = 10
+exclude =
+    .git,
+    __pycache__,
+    instance,
+    ml_models/saved_models,
+    spark_output,
+    instance,
+    venv,
+    .venv,
+    deploy
+
+# E501: 行长由 max-line-length 控制
+# W503: 与 W504 冲突，忽略
+# E402: 模块级导入位置
+ignore =
+    E501,
+    W503,
+    E402,
+    F401
+
+# flake8-quotes 插件配置
+inline-quotes = single
+multiline-quotes = double
+docstring-quotes = double

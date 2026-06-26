@@ -380,6 +380,163 @@ class ReportExporter:
         print(f'📊 图表已保存: {chart_path}')
         return saved_files
 
+    def export_pdf(self, elderly_data: dict, output_path: str = None) -> str:
+        """
+        导出个人健康报告 PDF
+        参数:
+            elderly_data: {
+                'name': '张大爷', 'age': 72, 'gender': '男',
+                'id': 1, 'chronic_diseases': '["高血压","糖尿病"]',
+                'records': DataFrame  # 近期健康记录
+                'risk_assessment': dict  # 可选，慢病风险评估结果
+            }
+        返回: 生成的 PDF 路径
+        """
+        try:
+            from reportlab.lib import colors
+            from reportlab.lib.pagesizes import A4
+            from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+            from reportlab.lib.units import cm
+            from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer,
+                                              Table, TableStyle, PageBreak,
+                                              Image as RLImage)
+            from reportlab.pdfbase import pdfmetrics
+            from reportlab.pdfbase.ttfonts import TTFont
+        except ImportError:
+            raise ImportError('请先安装 reportlab: pip install reportlab')
+
+        # 中文字体注册（尝试找系统中文字体）
+        chinese_font = None
+        for font_path in [
+            'C:/Windows/Fonts/msyh.ttc',
+            'C:/Windows/Fonts/simhei.ttf',
+            '/usr/share/fonts/truetype/wqy/wqy-microhei.ttc',
+            '/System/Library/Fonts/PingFang.ttc',
+        ]:
+            if os.path.exists(font_path):
+                try:
+                    pdfmetrics.registerFont(TTFont('ChineseFont', font_path))
+                    chinese_font = 'ChineseFont'
+                    break
+                except Exception:
+                    continue
+        if chinese_font is None:
+            chinese_font = 'Helvetica'  # 兜底用英文字体
+
+        if output_path is None:
+            output_path = f'static/reports/{elderly_data["name"]}_健康报告.pdf'
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+
+        doc = SimpleDocTemplate(
+            output_path, pagesize=A4,
+            topMargin=2 * cm, bottomMargin=2 * cm,
+            leftMargin=2 * cm, rightMargin=2 * cm,
+        )
+        styles = getSampleStyleSheet()
+        title_style = ParagraphStyle(
+            'CustomTitle', parent=styles['Title'],
+            fontName=chinese_font, fontSize=22, textColor=colors.HexColor('#1976D2'),
+            spaceAfter=20, alignment=1,
+        )
+        h2_style = ParagraphStyle(
+            'CustomH2', parent=styles['Heading2'],
+            fontName=chinese_font, fontSize=14, textColor=colors.HexColor('#1976D2'),
+            spaceAfter=10, spaceBefore=15,
+        )
+        body_style = ParagraphStyle(
+            'CustomBody', parent=styles['BodyText'],
+            fontName=chinese_font, fontSize=10, leading=14,
+        )
+
+        story = []
+        # 标题
+        story.append(Paragraph(f'{elderly_data["name"]} 个人健康报告', title_style))
+        story.append(Paragraph(
+            f'生成时间: {datetime.now().strftime("%Y-%m-%d %H:%M")}',
+            body_style
+        ))
+        story.append(Spacer(1, 0.5 * cm))
+
+        # 基本信息
+        story.append(Paragraph('一、基本信息', h2_style))
+        basic_info = [
+            ['姓名', elderly_data['name'], '年龄', f"{elderly_data['age']} 岁"],
+            ['性别', elderly_data['gender'], '档案 ID', str(elderly_data.get('id', '-'))],
+            ['慢病', elderly_data.get('chronic_diseases', '无'),
+             '生成方式', '智慧医养大数据平台'],
+        ]
+        t = Table(basic_info, colWidths=[3 * cm, 5 * cm, 3 * cm, 5 * cm])
+        t.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (-1, -1), chinese_font),
+            ('FONTSIZE', (0, 0), (-1, -1), 10),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#E3F2FD')),
+            ('BACKGROUND', (2, 0), (2, -1), colors.HexColor('#E3F2FD')),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ]))
+        story.append(t)
+
+        # 近期健康数据
+        story.append(Paragraph('二、近期健康指标', h2_style))
+        if 'records' in elderly_data and len(elderly_data['records']) > 0:
+            records = elderly_data['records'].head(10)
+            data = [['日期', '收缩压', '舒张压', '心率', '血糖', '血氧']]
+            for _, r in records.iterrows():
+                data.append([
+                    str(r.get('record_date', ''))[:10],
+                    f"{r.get('systolic_bp', '-'):.0f}" if pd.notna(r.get('systolic_bp')) else '-',
+                    f"{r.get('diastolic_bp', '-'):.0f}" if pd.notna(r.get('diastolic_bp')) else '-',
+                    f"{r.get('heart_rate', '-'):.0f}" if pd.notna(r.get('heart_rate')) else '-',
+                    f"{r.get('blood_sugar', '-'):.1f}" if pd.notna(r.get('blood_sugar')) else '-',
+                    f"{r.get('spo2', '-'):.0f}" if pd.notna(r.get('spo2')) else '-',
+                ])
+            t = Table(data, colWidths=[3 * cm, 2.5 * cm, 2.5 * cm, 2 * cm, 2 * cm, 2 * cm])
+            t.setStyle(TableStyle([
+                ('FONTNAME', (0, 0), (-1, -1), chinese_font),
+                ('FONTSIZE', (0, 0), (-1, -1), 9),
+                ('GRID', (0, 0), (-1, -1), 0.3, colors.grey),
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1976D2')),
+                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ]))
+            story.append(t)
+        else:
+            story.append(Paragraph('暂无近期健康记录。', body_style))
+
+        # 风险评估
+        if 'risk_assessment' in elderly_data:
+            story.append(Paragraph('三、慢病风险评估', h2_style))
+            risk = elderly_data['risk_assessment']
+            risk_text = f"""
+            综合风险评分: <b>{risk.get('overall_score', 0)}</b><br/>
+            风险等级: <b>{risk.get('risk_level', '未评估')}</b><br/>
+            高血压风险概率: {risk.get('bp_risk_prob', 0)}%<br/>
+            糖尿病风险概率: {risk.get('dm_risk_prob', 0)}%
+            """
+            story.append(Paragraph(risk_text, body_style))
+
+            if 'recommendations' in risk:
+                story.append(Paragraph('健康建议:', body_style))
+                for rec in risk['recommendations']:
+                    story.append(Paragraph(f'• {rec}', body_style))
+
+        # 数据来源说明
+        story.append(Spacer(1, 1 * cm))
+        story.append(Paragraph(
+            '本报告由智慧医养大数据公共服务平台自动生成，'
+            '数据来源包括 IoT 设备、医院同步、人工录入等多渠道。',
+            body_style
+        ))
+        story.append(Paragraph(
+            '机器学习模型: RandomForest + GBDT + PyTorch MLP',
+            body_style
+        ))
+
+        doc.build(story)
+        print(f'✅ PDF 报告已生成: {output_path}')
+        return output_path
+
 
 # ─────────────────────────────────────────────────────────────────
 # 演示入口

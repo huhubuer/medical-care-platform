@@ -2,25 +2,112 @@
 应用工厂 - create_app()
 用于 init_db.py、app.py、测试等多入口共享同一套工厂函数
 """
-from flask import Flask
+import logging
+import os
+from logging.handlers import RotatingFileHandler
+
+from flask import Flask, jsonify
 from flask_login import LoginManager
+from werkzeug.exceptions import HTTPException
+
 from config import config
 from models.models import db, User
-import os
+
+
+def _setup_logging(app: Flask) -> None:
+    """配置应用日志：控制台 + RotatingFileHandler（10MB x 5 备份）"""
+    log_dir = os.path.join(app.root_path, 'logs')
+    os.makedirs(log_dir, exist_ok=True)
+
+    log_level = logging.DEBUG if app.debug else logging.INFO
+    formatter = logging.Formatter(
+        '[%(asctime)s] %(levelname)s in %(module)s: %(message)s'
+    )
+
+    # 文件 handler
+    file_handler = RotatingFileHandler(
+        os.path.join(log_dir, 'app.log'),
+        maxBytes=10 * 1024 * 1024,
+        backupCount=5,
+        encoding='utf-8',
+    )
+    file_handler.setLevel(log_level)
+    file_handler.setFormatter(formatter)
+    app.logger.addHandler(file_handler)
+
+    # 控制台 handler
+    console_handler = logging.StreamHandler()
+    console_handler.setLevel(log_level)
+    console_handler.setFormatter(formatter)
+    app.logger.addHandler(console_handler)
+
+    app.logger.setLevel(log_level)
+    app.logger.info('智慧医养平台启动 - %s', app.config.get('ENV', 'default'))
+
+
+def _register_error_handlers(app: Flask) -> None:
+    """统一 JSON 错误响应"""
+
+    @app.errorhandler(400)
+    def _bad_request(e):
+        return jsonify({'error': '请求参数错误', 'detail': str(e)}), 400
+
+    @app.errorhandler(404)
+    def _not_found(e):
+        if hasattr(e, 'description') and 'API' in str(e):
+            return jsonify({'error': '接口不存在'}), 404
+        return jsonify({'error': '资源不存在'}), 404
+
+    @app.errorhandler(500)
+    def _server_error(e):
+        app.logger.exception('服务器内部错误')
+        return jsonify({'error': '服务器内部错误'}), 500
+
+    @app.errorhandler(HTTPException)
+    def _http_exception(e):
+        return jsonify({'error': e.name, 'detail': e.description}), e.code
+
+    @app.errorhandler(Exception)
+    def _unhandled(e):
+        app.logger.exception('未捕获的异常')
+        return jsonify({'error': '服务异常', 'detail': str(e)}), 500
 
 
 def create_app(config_name: str = 'default') -> Flask:
-    app = Flask(__name__, template_folder='templates', static_folder='static')
+    app = Flask(__name__,
+                template_folder='templates',
+                static_folder='static')
     app.config.from_object(config[config_name])
+    app.config['SWAGGER'] = {
+        'title': '智慧医养大数据公共服务平台 API',
+        'uiversion': 3,
+        'openapi': '3.0.2',
+        'specs_route': '/apidocs/',
+    }
 
     # 确保 instance 目录存在（SQLite 数据库文件放这里）
     os.makedirs(os.path.join(app.root_path, 'instance'), exist_ok=True)
 
     db.init_app(app)
 
+    # 初始化缓存
+    from utils.cache import init_cache
+    init_cache(app)
+
+    # 初始化 Swagger
+    from flasgger import Swagger
+    Swagger(app)
+
+    # 初始化 CORS
+    try:
+        from flask_cors import CORS
+        CORS(app)
+    except ImportError:
+        pass
+
     # Flask-Login 配置
     login_manager = LoginManager(app)
-    login_manager.login_view = 'main.login'
+    login_manager.login_view = 'auth.login'
     login_manager.login_message = '请先登录'
     login_manager.login_message_category = 'warning'
 
@@ -28,9 +115,12 @@ def create_app(config_name: str = 'default') -> Flask:
     def load_user(user_id):
         return User.query.get(int(user_id))
 
-    # 注册蓝图
-    from routes import main_bp, api_bp
-    app.register_blueprint(main_bp)
-    app.register_blueprint(api_bp, url_prefix='/api')
+    # 统一注册蓝图
+    from routes import register_blueprints
+    register_blueprints(app)
+
+    # 日志与错误处理
+    _setup_logging(app)
+    _register_error_handlers(app)
 
     return app

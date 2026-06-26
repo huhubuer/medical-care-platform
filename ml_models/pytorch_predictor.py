@@ -448,6 +448,55 @@ def run_pytorch_training():
     print(f'    model.load_state_dict(checkpoint["model_state"])')
     print(f'    model.eval()')
 
+    # ── Step 5: 保存训练曲线图 ──
+    try:
+        import matplotlib
+        matplotlib.use('Agg')
+        import matplotlib.pyplot as plt
+
+        curve_path = os.path.join(MODEL_DIR, 'training_curve.png')
+        fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+        if pytorch_result is not None and 'history' in dir():
+            # PyTorch 模式
+            axes[0].plot(history['train_loss'], label='Train Loss', linewidth=2)
+            axes[0].plot(history['val_loss'], label='Val Loss', linewidth=2)
+            axes[0].set_title('Loss Curve', fontsize=14)
+            axes[0].set_xlabel('Epoch')
+            axes[0].set_ylabel('Loss')
+            axes[0].legend()
+            axes[0].grid(alpha=0.3)
+
+            axes[1].plot(history['val_acc'], label='Val Accuracy',
+                         color='green', linewidth=2)
+            axes[1].set_title('Validation Accuracy', fontsize=14)
+            axes[1].set_xlabel('Epoch')
+            axes[1].set_ylabel('Accuracy')
+            axes[1].legend()
+            axes[1].grid(alpha=0.3)
+        else:
+            # NumPy 模式
+            axes[0].plot(losses, label='Train Loss', color='steelblue', linewidth=2)
+            axes[0].set_title('Loss Curve (NumPy MLP)', fontsize=14)
+            axes[0].set_xlabel('Epoch')
+            axes[0].set_ylabel('Loss')
+            axes[0].legend()
+            axes[0].grid(alpha=0.3)
+
+            axes[1].text(0.5, 0.5, f'Final Test Accuracy\n{test_acc:.2%}',
+                         ha='center', va='center', fontsize=18,
+                         transform=axes[1].transAxes)
+            axes[1].axis('off')
+            axes[1].set_title('Final Test Accuracy', fontsize=14)
+
+        plt.suptitle('ElderlyRiskNet Training Report', fontsize=16, fontweight='bold')
+        plt.tight_layout()
+        plt.savefig(curve_path, dpi=120, bbox_inches='tight')
+        plt.close()
+        print(f'\n  📈 训练曲线图已保存: {curve_path}')
+    except Exception as e:
+        print(f'  ⚠️  训练曲线图保存失败: {e}')
+
 
 if __name__ == '__main__':
     run_pytorch_training()

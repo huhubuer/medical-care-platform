@@ -330,6 +330,165 @@ def get_clustering_data() -> dict:
 
 
 # ─────────────────────────────────────────────────────────────────
+# 4. SHAP 可解释性分析
+# ─────────────────────────────────────────────────────────────────
+def explain_with_shap(input_data: dict = None,
+                       model_type: str = 'bp',
+                       save_plot: bool = True) -> dict:
+    """
+    使用 SHAP 解释模型预测结果
+    返回各特征对单次预测的贡献值（force_plot 数据）
+
+    参数:
+        input_data: 单条预测输入，None 时使用测试集第一条
+        model_type: 'bp' (高血压) 或 'dm' (糖尿病)
+        save_plot: 是否保存 force_plot PNG
+
+    返回:
+        {
+            'base_value': float,           # 模型基线
+            'shap_values': {feature: float},  # 各特征贡献
+            'prediction': float,            # 预测概率
+            'plot_path': str,               # force_plot 图路径
+        }
+    """
+    try:
+        import shap
+        import matplotlib
+        matplotlib.use('Agg')
+        import matplotlib.pyplot as plt
+    except ImportError:
+        return {'error': 'shap 未安装，请运行: pip install shap'}
+
+    # 加载或训练模型
+    if not os.path.exists(BP_MODEL_PATH):
+        train_risk_models()
+
+    model_path = BP_MODEL_PATH if model_type == 'bp' else DM_MODEL_PATH
+    pipeline = joblib.load(model_path)
+    classifier = pipeline.named_steps['clf']
+    scaler = pipeline.named_steps['scaler']
+
+    # 准备背景数据（用训练集的均值近似）
+    df = prepare_training_data()
+    X = df[FEATURE_COLS].values
+    X_scaled = scaler.transform(X)
+
+    feature_names = ['年龄', '收缩压', '舒张压', '血糖', '心率', '血氧', 'BMI', '步数']
+
+    # 待解释样本
+    if input_data is None:
+        sample = X_scaled[0:1]
+    else:
+        feat_vec = np.array([[
+            float(input_data.get('age', 70)),
+            float(input_data.get('systolic_bp', 130)),
+            float(input_data.get('diastolic_bp', 85)),
+            float(input_data.get('blood_sugar', 6.0)),
+            float(input_data.get('heart_rate', 75)),
+            float(input_data.get('spo2', 97)),
+            float(input_data.get('bmi', 24)),
+            float(input_data.get('steps', 3000)),
+        ]])
+        sample = scaler.transform(feat_vec)
+
+    # TreeExplainer 适用于 RF/GBDT
+    explainer = shap.TreeExplainer(classifier)
+    shap_values = explainer.shap_values(sample)
+
+    # 二分类：shap_values 是 list[neg, pos]
+    if isinstance(shap_values, list):
+        values = shap_values[1][0]  # 正类的贡献
+        base_value = float(explainer.expected_value[1])
+    else:
+        values = shap_values[0]
+        base_value = float(explainer.expected_value)
+
+    prediction = float(classifier.predict_proba(sample)[0][1])
+
+    contributions = {feature_names[i]: round(float(values[i]), 4)
+                     for i in range(len(feature_names))}
+
+    # 排序：贡献绝对值降序
+    contributions_sorted = dict(sorted(contributions.items(),
+                                       key=lambda x: abs(x[1]),
+                                       reverse=True))
+
+    result = {
+        'model_type': model_type,
+        'base_value': round(base_value, 4),
+        'shap_values': contributions_sorted,
+        'prediction': round(prediction, 4),
+        'input_features': dict(zip(feature_names, sample[0].tolist())),
+    }
+
+    # 保存 force_plot
+    if save_plot:
+        try:
+            plot_path = os.path.join(MODEL_DIR, f'shap_force_{model_type}.png')
+            plt.figure(figsize=(12, 3))
+            shap.force_plot(base_value, values, sample[0],
+                            feature_names=feature_names,
+                            matplotlib=True, show=False)
+            plt.tight_layout()
+            plt.savefig(plot_path, dpi=120, bbox_inches='tight')
+            plt.close()
+            result['plot_path'] = plot_path
+        except Exception as e:
+            result['plot_error'] = str(e)
+
+    return result
+
+
+def global_feature_importance(model_type: str = 'bp',
+                                save_plot: bool = True) -> dict:
+    """
+    全局特征重要性 + SHAP summary plot
+    """
+    try:
+        import shap
+        import matplotlib
+        matplotlib.use('Agg')
+        import matplotlib.pyplot as plt
+    except ImportError:
+        return {'error': 'shap 未安装'}
+
+    if not os.path.exists(BP_MODEL_PATH):
+        train_risk_models()
+
+    model_path = BP_MODEL_PATH if model_type == 'bp' else DM_MODEL_PATH
+    pipeline = joblib.load(model_path)
+    classifier = pipeline.named_steps['clf']
+    scaler = pipeline.named_steps['scaler']
+
+    df = prepare_training_data()
+    X = df[FEATURE_COLS].values
+    X_scaled = scaler.transform(X)
+    feature_names = ['年龄', '收缩压', '舒张压', '血糖', '心率', '血氧', 'BMI', '步数']
+
+    explainer = shap.TreeExplainer(classifier)
+    shap_values = explainer.shap_values(X_scaled[:200])  # 用前200条避免太慢
+
+    if save_plot:
+        try:
+            plt.figure(figsize=(10, 6))
+            if isinstance(shap_values, list):
+                shap.summary_plot(shap_values[1], X_scaled[:200],
+                                  feature_names=feature_names, show=False)
+            else:
+                shap.summary_plot(shap_values, X_scaled[:200],
+                                  feature_names=feature_names, show=False)
+            plot_path = os.path.join(MODEL_DIR, f'shap_summary_{model_type}.png')
+            plt.tight_layout()
+            plt.savefig(plot_path, dpi=120, bbox_inches='tight')
+            plt.close()
+            return {'plot_path': plot_path}
+        except Exception as e:
+            return {'error': str(e)}
+    return {'shap_values_available': True}
+
+
+# ─────────────────────────────────────────────────────────────────
 # 训练入口
 # ─────────────────────────────────────────────────────────────────
 if __name__ == '__main__':
@@ -355,3 +514,15 @@ if __name__ == '__main__':
     print('  干预建议:')
     for rec in result['recommendations']:
         print(f'    {rec}')
+
+    # SHAP 可解释性
+    print('\n' + '=' * 55)
+    print('  SHAP 可解释性分析')
+    print('=' * 55)
+    shap_result = explain_with_shap(test_input, model_type='bp')
+    if 'shap_values' in shap_result:
+        print(f'  预测概率: {shap_result["prediction"]:.4f}')
+        print('  特征贡献 (Top 5):')
+        for i, (feat, val) in enumerate(list(shap_result['shap_values'].items())[:5]):
+            sign = '+' if val > 0 else '-'
+            print(f'    {i+1}. {feat}: {sign}{abs(val):.4f}')
