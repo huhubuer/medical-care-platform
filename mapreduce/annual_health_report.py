@@ -3,6 +3,7 @@
 ================================================
 架构：Mapper/Reducer 部署在 Linux VM，通过 Hadoop Streaming 提交到 YARN
 
+
 功能：
   作业一：AnnualHealthReportJob  - 统计每位老人年度健康指标均值
   作业二：DiseaseKeywordCountJob - 慢病关键词词频统计（WordCount 类比）
