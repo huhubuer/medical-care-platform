@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Spark计算任务 - 智慧医养平台{% endblock %}
+{% block page_title %}Spark 分布式计算任务{% endblock %}
+
+{% block content %}
+<!-- 状态概览 -->
+<div class="row g-3 mb-4">
+  <div class="col-xl-3 col-sm-6">
+    <div class="stat-card">
+      <div class="icon-box" style="background:#E3F2FD;">
+        <i class="bi bi-lightning-charge-fill" style="color:#1565C0;"></i>
+      </div>
+      <div>
+        <div class="stat-value" style="color:#1565C0;">4</div>
+        <div class="stat-label">已部署作业</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-sm-6">
+    <div class="stat-card">
+      <div class="icon-box" style="background:#E8F5E9;">
+        <i class="bi bi-check-circle-fill" style="color:#2E7D32;"></i>
+      </div>
+      <div>
+        <div class="stat-value" style="color:#2E7D32;">4/4</div>
+        <div class="stat-label">最近运行成功</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-sm-6">
+    <div class="stat-card">
+      <div class="icon-box" style="background:#F3E5F5;">
+        <i class="bi bi-cpu-fill" style="color:#6A1B9A;"></i>
+      </div>
+      <div>
+        <div class="stat-value" style="color:#6A1B9A;">1</div>
+        <div class="stat-label">Spark Master</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-sm-6">
+    <div class="stat-card">
+      <div class="icon-box" style="background:#FFF3E0;">
+        <i class="bi bi-diagram-3-fill" style="color:#E65100;"></i>
+      </div>
+      <div>
+        <div class="stat-value" style="color:#E65100;">1</div>
+        <div class="stat-label">Spark Worker</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 四个 Spark 作业卡片 -->
+<div class="row g-3 mb-4">
+  <!-- 作业1：健康趋势分析 -->
+  <div class="col-xl-6">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-graph-up-arrow" style="color:#1565C0;"></i>
+        <h6>作业一：健康趋势分析</h6>
+        <span class="badge bg-primary ms-auto" style="font-size:10px;">DataFrame API</span>
+      </div>
+      <div class="p-4" style="font-size:13px;line-height:2;color:#555;">
+        <div><strong>功能</strong>：分析全平台近90天健康趋势</div>
+        <div><strong>技术</strong>：Spark DataFrame — filter/groupBy/agg/orderBy</div>
+        <div>✅ 按日期统计各指标均值</div>
+        <div>✅ 年龄组健康分析</div>
+        <div>✅ 高风险人群识别</div>
+        <div>✅ 结果保存 CSV</div>
+        <hr>
+        <code style="font-size:11px;background:#f5f5f5;padding:4px 8px;border-radius:4px;">
+          spark-submit --master spark://hadoop01:7077 health_analysis.py
+        </code>
+      </div>
+    </div>
+  </div>
+
+  <!-- 作业2：批量健康报告 -->
+  <div class="col-xl-6">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-file-earmark-bar-graph" style="color:#2E7D32;"></i>
+        <h6>作业二：批量健康报告</h6>
+        <span class="badge bg-success ms-auto" style="font-size:10px;">RDD API</span>
+      </div>
+      <div class="p-4" style="font-size:13px;line-height:2;color:#555;">
+        <div><strong>功能</strong>：批量处理历史健康数据生成月度报告</div>
+        <div><strong>技术</strong>：Spark RDD — map/filter/groupByKey/reduceByKey</div>
+        <div>✅ RDD 并行化（1000条分4区）</div>
+        <div>✅ 高风险记录过滤</div>
+        <div>✅ 按月分组聚合</div>
+        <div>✅ WordCount 类比：慢病关键词词频</div>
+        <hr>
+        <code style="font-size:11px;background:#f5f5f5;padding:4px 8px;border-radius:4px;">
+          spark-submit --master spark://hadoop01:7077 health_analysis.py
+        </code>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- 作业3：MLlib 聚类 -->
+  <div class="col-xl-6">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-diagram-2" style="color:#6A1B9A;"></i>
+        <h6>作业三：KMeans 健康聚类</h6>
+        <span class="badge bg-purple ms-auto" style="font-size:10px;background:#6A1B9A;">MLlib</span>
+      </div>
+      <div class="p-4" style="font-size:13px;line-height:2;color:#555;">
+        <div><strong>功能</strong>：对老人健康数据聚类分析</div>
+        <div><strong>技术</strong>：Spark MLlib KMeans + Pipeline</div>
+        <div>✅ 5维特征向量化</div>
+        <div>✅ StandardScaler 标准化</div>
+        <div>✅ K=4 聚类（健康/轻度/中度/高危）</div>
+        <div>✅ 聚类统计：平均血压、血糖、血氧</div>
+        <hr>
+        <code style="font-size:11px;background:#f5f5f5;padding:4px 8px;border-radius:4px;">
+          spark-submit --master spark://hadoop01:7077 health_analysis.py
+        </code>
+      </div>
+    </div>
+  </div>
+
+  <!-- 作业4：MLlib 回归 -->
+  <div class="col-xl-6">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-cpu" style="color:#E65100;"></i>
+        <h6>作业四：回归分析（三种模型对比）</h6>
+        <span class="badge bg-warning ms-auto" style="font-size:10px;">MLlib Regression</span>
+      </div>
+      <div class="p-4" style="font-size:13px;line-height:2;color:#555;">
+        <div><strong>功能</strong>：预测老人血压/血糖水平</div>
+        <div><strong>技术</strong>：线性回归 / 随机森林 / GBT 梯度提升树</div>
+        <hr>
+        <table class="table table-sm" style="font-size:12px;">
+          <thead><tr><th>模型</th><th>RMSE</th><th>R²</th><th>评价</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>线性回归</strong></td>
+              <td>21.83</td>
+              <td>0.4218</td>
+              <td><span class="badge bg-warning">中等</span></td>
+            </tr>
+            <tr>
+              <td><strong>GBT 梯度提升树</strong></td>
+              <td>3.34</td>
+              <td style="color:#2E7D32;font-weight:700;">0.9863</td>
+              <td><span class="badge bg-success">最优</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="text-muted mt-2" style="font-size:11px;">
+          ✅ GBT 效果最佳，R² = 0.9863，已保存结果至 HDFS
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 运行指南 -->
+<div class="row g-3">
+  <div class="col-12">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-terminal-fill" style="color:#37474F;"></i>
+        <h6>运行方式（在 Linux VM 终端执行）</h6>
+      </div>
+      <div class="p-4">
+        <div class="mb-3" style="font-size:13px;color:#555;">
+          <div><strong>Standalone 模式</strong>（推荐 — 已配置）</div>
+          <code style="font-size:12px;background:#f5f5f5;display:block;padding:10px;border-radius:6px;margin-top:8px;">
+            cd ~/medical-care-platform<br>
+            spark-submit --master spark://hadoop01:7077 --deploy-mode client spark_jobs/health_analysis.py
+          </code>
+        </div>
+        <div style="font-size:13px;color:#555;">
+          <div><strong>YARN 集群模式</strong>（生产环境）</div>
+          <code style="font-size:12px;background:#f5f5f5;display:block;padding:10px;border-radius:6px;margin-top:8px;">
+            spark-submit --master yarn --deploy-mode cluster \
+              --num-executors 3 --executor-memory 2g \
+              spark_jobs/health_analysis.py
+          </code>
+        </div>
+        <div class="mt-3" style="font-size:12px;color:#999;">
+          💡 Spark Master UI 地址：<a href="http://192.168.31.100:8080" target="_blank">http://192.168.31.100:8080</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

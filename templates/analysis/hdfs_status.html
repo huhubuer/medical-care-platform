@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}HDFS存储状态 - 智慧医养平台{% endblock %}
+{% block page_title %}HDFS 分布式文件存储状态{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <!-- HDFS 连接状态卡片 -->
+  <div class="col-xl-4">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-hdd-stack-fill" style="color:#2E7D32;"></i>
+        <h6>集群连接状态</h6>
+      </div>
+      <div class="p-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div style="width:56px;height:56px;border-radius:50%;
+                      background:{% if status.connected %}#E8F5E9{% else %}#FFF3E0{% endif %};
+                      display:flex;align-items:center;justify-content:center;">
+            <i class="bi bi-{% if status.connected %}check-circle-fill text-success{% else %}exclamation-circle-fill text-warning{% endif %}"
+               style="font-size:28px;"></i>
+          </div>
+          <div>
+            <div style="font-size:18px;font-weight:700;color:#1a237e;">
+              {% if status.connected %}HDFS 已连接{% else %}HDFS 未连接（模拟模式）{% endif %}
+            </div>
+            <div style="font-size:12px;color:#666;">NameNode: {{ status.cluster.namenode }}</div>
+          </div>
+        </div>
+        <div class="text-muted" style="font-size:12px;line-height:1.8;">
+          {% if status.connected %}
+          ✅ 已连接到 Linux VM (192.168.31.100) 上的 HDFS
+          {% else %}
+          ⚠️ VM 上的 HDFS 服务未响应，当前显示模拟数据。<br>
+          <small>请在 VM 终端执行 <code>jps</code> 确认 NameNode 正在运行</small>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 集群节点 -->
+  <div class="col-xl-4">
+    <div class="stat-card">
+      <div class="icon-box" style="background:#E3F2FD;">
+        <i class="bi bi-server" style="color:#1565C0;"></i>
+      </div>
+      <div>
+        <div class="stat-value" style="color:#1565C0;">
+          {{ status.cluster.live_nodes }}/{{ status.cluster.total_nodes }}
+        </div>
+        <div class="stat-label">在线节点 / 总节点</div>
+        <div class="stat-trend text-muted">Hadoop 集群节点数</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 存储用量 -->
+  <div class="col-xl-4">
+    <div class="stat-card">
+      <div class="icon-box" style="background:#FFF3E0;">
+        <i class="bi bi-database-fill" style="color:#E65100;"></i>
+      </div>
+      <div>
+        <div class="stat-value" style="color:#E65100;">{{ status.storage.usage_percent }}%</div>
+        <div class="stat-label">存储使用率</div>
+        <div class="stat-trend text-muted">
+          已用 {{ status.storage.used_capacity_gb }} GB / 剩余 {{ status.storage.remaining_capacity_gb }} GB
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HDFS 目录结构 -->
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-folder-fill" style="color:#1565C0;"></i>
+        <h6>HDFS 存储目录结构</h6>
+        <span class="badge bg-success ms-auto" style="font-size:10px;">
+          {{ '真实数据' if status.connected else '模拟数据' }}
+        </span>
+      </div>
+      <div class="p-3">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr><th>路径</th><th>说明</th><th>状态</th></tr>
+          </thead>
+          <tbody>
+            {% for path, desc in status.paths.items() %}
+            <tr>
+              <td style="font-family:monospace;font-size:13px;color:#1565C0;">{{ path }}</td>
+              <td style="font-size:13px;">{{ desc }}</td>
+              <td><span class="badge bg-success">正常</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 知识卡片 -->
+  <div class="col-xl-4">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-book-fill" style="color:#6A1B9A;"></i>
+        <h6>知识点8：HDFS</h6>
+      </div>
+      <div class="p-4" style="font-size:13px;color:#555;line-height:2;">
+        <div><strong>WebHDFS REST API</strong></div>
+        <div>✅ 文件上传/下载</div>
+        <div>✅ 目录浏览和创建</div>
+        <div>✅ 文件状态查询</div>
+        <div>✅ 追加写入</div>
+        <div>✅ NameNode 健康检查</div>
+        <hr>
+        <div style="font-size:11px;color:#999;">
+          HDFS 部署于 Linux VM<br>
+          <code>hdfs://hadoop01:9000</code>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

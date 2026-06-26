@@ -18,13 +18,19 @@ def index():
 @login_required
 def hdfs_status():
     """HDFS 状态页"""
-    from utils.hdfs_utils import HDFSClient
+    from utils.hdfs_utils import get_hdfs_status
     try:
-        client = HDFSClient()
-        ok = client.check_available()
-        return render_template('analysis/hdfs_status.html', available=ok)
+        status = get_hdfs_status()
+        return render_template('analysis/hdfs_status.html', status=status)
     except Exception as e:
-        return render_template('analysis/hdfs_status.html', available=False, error=str(e))
+        # 兜底：连接失败/数据获取异常时返回空状态
+        return render_template('analysis/hdfs_status.html', status={
+            'connected': False,
+            'cluster': {'live_nodes': 0, 'total_nodes': 0, 'namenode': 'unavailable'},
+            'storage': {'usage_percent': 0, 'used_capacity_gb': 0, 'remaining_capacity_gb': 0},
+            'paths': {},
+            'error': str(e),
+        })
 
 
 @analysis_bp.route('/spark_status')
