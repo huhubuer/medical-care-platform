@@ -1,0 +1,233 @@
+version: '3.9'
+
+# =============================================================
+# 智慧医养大数据公共服务平台 - Docker Compose 编排配置
+# 服务架构：
+#   web          - Flask 主 Web 服务（Gunicorn，4 workers）
+#   mysql        - MySQL 8.0 关系型数据库
+#   mongo        - MongoDB 7.0 NoSQL 数据库（体检报告等）
+#   redis        - Redis 7.2 缓存（会话 / 接口限流）
+#   data-crawler - 数据采集服务（爬虫 + IoT 数据接入）
+#   spark-master - Apache Spark 主节点（分析作业）
+#   spark-worker - Apache Spark 工作节点
+#
+# 启动命令（全部服务）:
+#   docker-compose up -d
+#
+# 仅启动核心服务（Web + MySQL + MongoDB）:
+#   docker-compose up -d web mysql mongo
+#
+# 查看日志:
+#   docker-compose logs -f web
+#
+# 停止所有服务:
+#   docker-compose down
+# =============================================================
+
+networks:
+  medical_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  mysql_data:
+  mongo_data:
+  redis_data:
+  spark_logs:
+  app_logs:
+  model_files:
+
+services:
+
+  # ── ① Web 服务（Flask + Gunicorn）──────────────────────────
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: medical_web
+    image: medical-care-platform:latest
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      FLASK_ENV: production
+      DATABASE_URL: mysql+pymysql://medical_user:medical_pass@mysql:3306/medical_care_db
+      MONGO_URI: mongodb://mongo:27017/medical_care_db
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-medical_care_secret_key_2025}
+      FLUME_ENABLED: "false"
+    volumes:
+      - app_logs:/app/logs
+      - model_files:/app/ml_models/saved_models
+      - ./instance:/app/instance          # SQLite 数据库（开发模式）
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+      redis:
+        condition: service_started
+    networks:
+      medical_net:
+        ipv4_address: 172.20.0.10
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── ② MySQL 8.0（结构化数据）────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: medical_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password_2025
+      MYSQL_DATABASE: medical_care_db
+      MYSQL_USER: medical_user
+      MYSQL_PASSWORD: medical_pass
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./deploy/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --default-time-zone=+08:00
+      --innodb-buffer-pool-size=256M
+      --max-connections=200
+    networks:
+      medical_net:
+        ipv4_address: 172.20.0.20
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost",
+             "-u", "medical_user", "-pmedical_pass"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ── ③ MongoDB 7.0（非结构化数据）────────────────────────────
+  mongo:
+    image: mongo:7.0
+    container_name: medical_mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: mongo_admin
+      MONGO_INITDB_ROOT_PASSWORD: mongo_pass_2025
+      MONGO_INITDB_DATABASE: medical_care_db
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+      - ./deploy/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+    networks:
+      medical_net:
+        ipv4_address: 172.20.0.30
+
+  # ── ④ Redis 7.2（缓存 & 会话）──────────────────────────────
+  redis:
+    image: redis:7.2-alpine
+    container_name: medical_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: >
+      redis-server
+      --requirepass redis_pass_2025
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --save 900 1
+      --save 300 10
+    networks:
+      medical_net:
+        ipv4_address: 172.20.0.40
+
+  # ── ⑤ 数据采集服务（爬虫 + IoT 接入）──────────────────────
+  data-crawler:
+    build:
+      context: .
+      dockerfile: deploy/crawler/Dockerfile.crawler
+    container_name: medical_crawler
+    restart: "no"                          # 按需手动启动，不自动重启
+    environment:
+      MONGO_URI: mongodb://mongo:27017/medical_care_db
+      DB_URL: mysql+pymysql://medical_user:medical_pass@mysql:3306/medical_care_db
+      CRAWL_INTERVAL: "3600"               # 每小时爬一次
+    volumes:
+      - app_logs:/app/logs
+    depends_on:
+      - mysql
+      - mongo
+    networks:
+      medical_net:
+        ipv4_address: 172.20.0.50
+    profiles:
+      - crawler                            # 仅 --profile crawler 时启动
+
+  # ── ⑥ Spark 主节点（数据分析）──────────────────────────────
+  spark-master:
+    image: bitnami/spark:3.5
+    container_name: medical_spark_master
+    restart: unless-stopped
+    environment:
+      SPARK_MODE: master
+      SPARK_MASTER_HOST: spark-master
+      SPARK_MASTER_PORT: 7077
+      SPARK_MASTER_WEBUI_PORT: 8080
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+    volumes:
+      - spark_logs:/opt/bitnami/spark/logs
+      - ./spark_jobs:/app/spark_jobs:ro
+    networks:
+      medical_net:
+        ipv4_address: 172.20.0.60
+    profiles:
+      - spark                              # 仅 --profile spark 时启动
+
+  # ── ⑦ Spark 工作节点 ────────────────────────────────────────
+  spark-worker:
+    image: bitnami/spark:3.5
+    container_name: medical_spark_worker
+    restart: unless-stopped
+    environment:
+      SPARK_MODE: worker
+      SPARK_MASTER_URL: spark://spark-master:7077
+      SPARK_WORKER_MEMORY: 2G
+      SPARK_WORKER_CORES: "2"
+    volumes:
+      - spark_logs:/opt/bitnami/spark/logs
+    depends_on:
+      - spark-master
+    networks:
+      medical_net:
+        ipv4_address: 172.20.0.61
+    profiles:
+      - spark
+
+  # ── ⑧ Nginx 反向代理（可选，生产部署推荐）─────────────────
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: medical_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./static:/app/static:ro
+    depends_on:
+      - web
+    networks:
+      medical_net:
+        ipv4_address: 172.20.0.70
+    profiles:
+      - production

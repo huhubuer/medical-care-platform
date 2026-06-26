@@ -1,9 +1,10 @@
 """
 知识点9：Spark RDD & Spark DataFrame 分布式计算
 =================================================
-作业一：health_trend_analysis - 健康趋势分析（DataFrame API）
-作业二：batch_health_report   - 批量健康报告生成（RDD API）
-作业三：disease_prediction    - Spark MLlib 聚类分析
+作业一：health_trend_analysis    - 健康趋势分析（DataFrame API）
+作业二：batch_health_report      - 批量健康报告生成（RDD API）
+作业三：disease_prediction       - Spark MLlib 聚类分析
+作业四：mllib_regression_analysis- Spark MLlib 回归分析（新增）
 
 运行方式：
   # 本地模式（无需集群）
@@ -355,6 +356,244 @@ def run_spark_mllib_clustering():
     print('✅ Spark MLlib聚类完成！')
 
 
+# ═══════════════════════════════════════════════════════
+# 作业四：Spark MLlib 回归分析（新增）
+# ═══════════════════════════════════════════════════════
+def run_spark_mllib_regression():
+    """
+    知识点9：Spark MLlib 回归分析
+    功能：
+      - 线性回归：预测老人收缩压（连续值）
+      - 随机森林回归：预测血糖水平
+    展示 MLlib Pipeline 中 Regression 模块的完整流程
+    """
+    print('\n' + '=' * 55)
+    print('📈 Spark MLlib 回归分析作业启动...')
+    print('=' * 55)
+
+    spark = get_spark_session('HealthRegressionAnalysis')
+    if not spark:
+        _demo_regression_explanation()
+        return
+
+    from pyspark.ml.regression import (LinearRegression,
+                                       RandomForestRegressor,
+                                       GBTRegressor)
+    from pyspark.ml.feature import VectorAssembler, StandardScaler as SparkScaler
+    from pyspark.ml.evaluation import RegressionEvaluator
+    from pyspark.ml import Pipeline as SparkPipeline
+    from pyspark.ml.tuning import CrossValidator, ParamGridBuilder
+    from pyspark.sql import functions as F
+
+    # ── Step 1: 准备数据 ──────────────────────────────────────────
+    print('\n▶ Step 1: 准备训练数据...')
+    df = _create_mock_spark_df(spark)
+    print(f'   样本总量: {df.count()} 条')
+
+    # ── Step 2: 特征工程 ──────────────────────────────────────────
+    print('\n▶ Step 2: 特征工程（VectorAssembler）...')
+    # 目标一：用年龄、BMI、心率、血糖 预测 收缩压（LinearRegression）
+    bp_feature_cols = ['age', 'bmi', 'heart_rate', 'blood_sugar', 'diastolic_bp']
+    assembler_bp = VectorAssembler(
+        inputCols=bp_feature_cols,
+        outputCol='features_raw',
+        handleInvalid='skip'
+    )
+    scaler_bp = SparkScaler(
+        inputCol='features_raw',
+        outputCol='features',
+        withStd=True, withMean=True
+    )
+    print(f'   收缩压预测特征: {bp_feature_cols}')
+
+    # ── Step 3: 划分训练集 / 测试集 ──────────────────────────────
+    print('\n▶ Step 3: 划分训练集/测试集（8:2）...')
+    df_bp = df.select(
+        F.col('systolic_bp').alias('label'),
+        *bp_feature_cols
+    ).dropna()
+    train_bp, test_bp = df_bp.randomSplit([0.8, 0.2], seed=42)
+    print(f'   训练集: {train_bp.count()} 条，测试集: {test_bp.count()} 条')
+
+    # ── Step 4: 线性回归模型 ─────────────────────────────────────
+    print('\n▶ Step 4: 线性回归（LinearRegression）...')
+    lr = LinearRegression(
+        featuresCol='features',
+        labelCol='label',
+        maxIter=100,
+        regParam=0.1,      # L2正则化
+        elasticNetParam=0.0
+    )
+    pipeline_lr = SparkPipeline(stages=[assembler_bp, scaler_bp, lr])
+    model_lr = pipeline_lr.fit(train_bp)
+
+    pred_lr = model_lr.transform(test_bp)
+    evaluator = RegressionEvaluator(
+        labelCol='label',
+        predictionCol='prediction',
+        metricName='rmse'
+    )
+    rmse_lr = evaluator.evaluate(pred_lr)
+    evaluator.setMetricName('r2')
+    r2_lr = evaluator.evaluate(pred_lr)
+
+    print(f'   线性回归结果:')
+    print(f'     RMSE (均方根误差): {rmse_lr:.4f} mmHg')
+    print(f'     R²  (决定系数):   {r2_lr:.4f}')
+
+    # 查看线性回归系数
+    lr_model = model_lr.stages[-1]
+    print(f'     回归系数: {[round(c, 4) for c in lr_model.coefficients.toArray()]}')
+    print(f'     截距:     {lr_model.intercept:.4f}')
+
+    # 展示部分预测结果
+    print('\n   预测 vs 实际（前5条）:')
+    pred_lr.select(
+        F.round('label', 1).alias('实际收缩压'),
+        F.round('prediction', 1).alias('预测收缩压'),
+        F.round(F.abs(F.col('prediction') - F.col('label')), 1).alias('偏差')
+    ).show(5)
+
+    # ── Step 5: 随机森林回归（预测血糖）────────────────────────
+    print('\n▶ Step 5: 随机森林回归（RandomForestRegressor）预测血糖...')
+    sugar_feature_cols = ['age', 'bmi', 'systolic_bp', 'diastolic_bp', 'heart_rate']
+    assembler_sugar = VectorAssembler(
+        inputCols=sugar_feature_cols,
+        outputCol='features_raw',
+        handleInvalid='skip'
+    )
+    df_sugar = df.select(
+        F.col('blood_sugar').alias('label'),
+        *sugar_feature_cols
+    ).dropna()
+    train_sugar, test_sugar = df_sugar.randomSplit([0.8, 0.2], seed=42)
+
+    rf = RandomForestRegressor(
+        featuresCol='features_raw',
+        labelCol='label',
+        numTrees=50,
+        maxDepth=5,
+        seed=42
+    )
+    pipeline_rf = SparkPipeline(stages=[assembler_sugar, rf])
+    model_rf = pipeline_rf.fit(train_sugar)
+    pred_rf = model_rf.transform(test_sugar)
+
+    evaluator_rf = RegressionEvaluator(
+        labelCol='label', predictionCol='prediction', metricName='rmse')
+    rmse_rf = evaluator_rf.evaluate(pred_rf)
+    evaluator_rf.setMetricName('r2')
+    r2_rf = evaluator_rf.evaluate(pred_rf)
+
+    print(f'   随机森林回归结果:')
+    print(f'     RMSE (均方根误差): {rmse_rf:.4f} mmol/L')
+    print(f'     R²  (决定系数):   {r2_rf:.4f}')
+
+    # 特征重要性
+    rf_model = model_rf.stages[-1]
+    importances = rf_model.featureImportances.toArray()
+    feat_imp = sorted(zip(sugar_feature_cols, importances),
+                      key=lambda x: -x[1])
+    print('   特征重要性排名:')
+    for feat, imp in feat_imp:
+        bar = '█' * int(imp * 40)
+        print(f'     {feat:<20} {bar} {imp:.4f}')
+
+    # ── Step 6: GBT 梯度提升树回归（预测收缩压）────────────────
+    print('\n▶ Step 6: GBT梯度提升树回归（GBTRegressor）...')
+    gbt = GBTRegressor(
+        featuresCol='features_raw',
+        labelCol='label',
+        maxIter=30,
+        maxDepth=4,
+        stepSize=0.1,
+        seed=42
+    )
+    # 使用 df_sugar 特征结构，换目标为收缩压
+    assembler_gbt = VectorAssembler(
+        inputCols=sugar_feature_cols,
+        outputCol='features_raw',
+        handleInvalid='skip'
+    )
+    df_gbt = df.select(
+        F.col('systolic_bp').alias('label'),
+        *sugar_feature_cols
+    ).dropna()
+    train_gbt, test_gbt = df_gbt.randomSplit([0.8, 0.2], seed=42)
+    pipeline_gbt = SparkPipeline(stages=[assembler_gbt, gbt])
+    model_gbt = pipeline_gbt.fit(train_gbt)
+    pred_gbt = model_gbt.transform(test_gbt)
+
+    evaluator_gbt = RegressionEvaluator(
+        labelCol='label', predictionCol='prediction', metricName='rmse')
+    rmse_gbt = evaluator_gbt.evaluate(pred_gbt)
+    evaluator_gbt.setMetricName('r2')
+    r2_gbt = evaluator_gbt.evaluate(pred_gbt)
+    print(f'   GBT梯度提升树结果:')
+    print(f'     RMSE: {rmse_gbt:.4f} mmHg    R²: {r2_gbt:.4f}')
+
+    # ── Step 7: 模型对比 ──────────────────────────────────────────
+    print('\n▶ Step 7: 三种回归模型对比（收缩压预测）...')
+    print(f'  {"模型":<25}{"RMSE":>10}{"R²":>10}')
+    print('  ' + '-' * 47)
+    print(f'  {"线性回归(LinearRegression)":<25}{rmse_lr:>10.4f}{r2_lr:>10.4f}')
+    print(f'  {"梯度提升树(GBTRegressor)":<25}{rmse_gbt:>10.4f}{r2_gbt:>10.4f}')
+
+    # ── Step 8: 保存预测结果 ──────────────────────────────────────
+    output_dir = 'spark_output'
+    os.makedirs(output_dir, exist_ok=True)
+    try:
+        pred_rf.select(
+            F.round('label', 2).alias('actual_blood_sugar'),
+            F.round('prediction', 2).alias('predicted_blood_sugar')
+        ).toPandas().to_csv(
+            f'{output_dir}/blood_sugar_regression_result.csv',
+            index=False, encoding='utf-8-sig'
+        )
+        print(f'\n✅ 回归预测结果已保存至 {output_dir}/blood_sugar_regression_result.csv')
+    except Exception as e:
+        print(f'   保存提示: {e}')
+
+    spark.stop()
+    print('\n🏁 Spark MLlib 回归分析作业完成！')
+
+
+def _demo_regression_explanation():
+    """无Spark环境时打印回归作业核心代码说明"""
+    print("""
+  ⚠️  PySpark未安装，以下是MLlib回归作业的核心代码说明：
+
+  【线性回归示例】
+  from pyspark.ml.regression import LinearRegression
+  from pyspark.ml.feature import VectorAssembler, StandardScaler
+  from pyspark.ml import Pipeline
+
+  assembler = VectorAssembler(inputCols=['age','bmi','heart_rate','blood_sugar'],
+                               outputCol='features_raw')
+  scaler    = StandardScaler(inputCol='features_raw', outputCol='features')
+  lr        = LinearRegression(featuresCol='features', labelCol='systolic_bp',
+                                maxIter=100, regParam=0.1)
+  pipeline  = Pipeline(stages=[assembler, scaler, lr])
+  model     = pipeline.fit(train_df)
+  pred      = model.transform(test_df)
+
+  【随机森林回归示例】
+  from pyspark.ml.regression import RandomForestRegressor
+  rf = RandomForestRegressor(featuresCol='features', labelCol='blood_sugar',
+                              numTrees=50, maxDepth=5)
+
+  【模型评估】
+  from pyspark.ml.evaluation import RegressionEvaluator
+  evaluator = RegressionEvaluator(labelCol='label', metricName='rmse')
+  rmse = evaluator.evaluate(predictions)     # 均方根误差
+  evaluator.setMetricName('r2')
+  r2   = evaluator.evaluate(predictions)     # 决定系数
+
+  【安装命令】
+  pip install pyspark
+    """)
+
+
 # ─────────────────────────────────────────────────────────────────
 # 辅助函数
 # ─────────────────────────────────────────────────────────────────
@@ -413,7 +652,8 @@ if __name__ == '__main__':
     print('  1. 健康趋势分析（DataFrame API）')
     print('  2. 批量健康报告（RDD API）')
     print('  3. MLlib 聚类分析')
-    choice = input('请输入编号 (1/2/3，回车默认全部运行): ').strip()
+    print('  4. MLlib 回归分析（线性回归 / 随机森林回归 / GBT）')
+    choice = input('请输入编号 (1/2/3/4，回车默认全部运行): ').strip()
 
     if choice == '1':
         run_health_trend_analysis()
@@ -421,7 +661,10 @@ if __name__ == '__main__':
         run_batch_health_report()
     elif choice == '3':
         run_spark_mllib_clustering()
+    elif choice == '4':
+        run_spark_mllib_regression()
     else:
         run_health_trend_analysis()
         run_batch_health_report()
         run_spark_mllib_clustering()
+        run_spark_mllib_regression()

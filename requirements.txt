@@ -21,6 +21,11 @@ openpyxl==3.1.2      # Excel读写支持
 scikit-learn==1.5.0
 joblib==1.4.2
 
+# 深度学习（知识点6：PyTorch）
+# torch==2.3.0       # 需单独安装，CPU版本：
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+# torchvision==0.18.0
+
 # 数据可视化(后端)
 matplotlib==3.9.0
 seaborn==0.13.2
@@ -30,10 +35,19 @@ requests==2.32.3
 beautifulsoup4==4.12.3
 lxml==5.2.2
 Scrapy==2.11.2       # 爬虫框架(可选,需单独安装)
+fake-useragent==1.5.1  # 随机 User-Agent
+
+# NoSQL 数据库（知识点7：MongoDB）
+pymongo==4.7.2       # MongoDB 驱动（需启动 MongoDB 服务）
 
 # 大数据(可选,需Hadoop/Spark环境)
 # pyspark==3.5.1     # 需要Java环境
 
+# 生产部署
+gunicorn==22.0.0     # 生产 WSGI 服务器（Docker 容器内使用）
+
 # 工具
 python-dotenv==1.0.1
 tqdm==4.66.4
+faker==25.3.0        # 模拟数据生成
+
