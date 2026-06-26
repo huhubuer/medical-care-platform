@@ -154,16 +154,16 @@
   </div>
 
   <div class="nav-section-label">主功能</div>
-  <a class="nav-link {% if request.endpoint=='main.dashboard' %}active{% endif %}"
-     href="{{ url_for('main.dashboard') }}">
+  <a class="nav-link {% if request.endpoint=='dashboard.index' %}active{% endif %}"
+     href="{{ url_for('dashboard.index') }}">
     <i class="bi bi-speedometer2"></i> 综合仪表盘
   </a>
   <a class="nav-link {% if 'elderly' in (request.endpoint or '') %}active{% endif %}"
-     href="{{ url_for('main.elderly_list') }}">
+     href="{{ url_for('elderly.list_view') }}">
     <i class="bi bi-people-fill"></i> 老人档案管理
   </a>
   <a class="nav-link {% if 'warnings' in (request.endpoint or '') %}active{% endif %}"
-     href="{{ url_for('main.warnings') }}">
+     href="{{ url_for('warnings.list_view') }}">
     <i class="bi bi-bell-fill"></i> 健康预警中心
     {% set wcount = unresolved_warnings %}
     {% if wcount and wcount > 0 %}
@@ -173,26 +173,26 @@
 
   <div class="nav-section-label">数据分析</div>
   <a class="nav-link {% if 'analysis' in (request.endpoint or '') %}active{% endif %}"
-     href="{{ url_for('main.analysis') }}">
+     href="{{ url_for('analysis.index') }}">
     <i class="bi bi-graph-up-arrow"></i> 智能分析中心
   </a>
   <a class="nav-link {% if 'knowledge' in (request.endpoint or '') %}active{% endif %}"
-     href="{{ url_for('main.knowledge') }}">
+     href="{{ url_for('knowledge.index') }}">
     <i class="bi bi-book-fill"></i> 健康知识库
   </a>
 
   <div class="nav-section-label">大数据层</div>
-  <a class="nav-link {% if request.endpoint=='main.hdfs_status' %}active{% endif %} text-opacity-100"
-     href="{{ url_for('main.hdfs_status') }}">
+  <a class="nav-link {% if request.endpoint=='analysis.hdfs_status' %}active{% endif %} text-opacity-100"
+     href="{{ url_for('analysis.hdfs_status') }}">
     <i class="bi bi-hdd-stack-fill"></i> HDFS存储状态
   </a>
-  <a class="nav-link {% if request.endpoint=='main.spark_status' %}active{% endif %} text-opacity-100"
-     href="{{ url_for('main.spark_status') }}">
+  <a class="nav-link {% if request.endpoint=='analysis.spark_status' %}active{% endif %} text-opacity-100"
+     href="{{ url_for('analysis.spark_status') }}">
     <i class="bi bi-lightning-charge-fill"></i> Spark计算任务
   </a>
 
   <div style="position:absolute;bottom:16px;left:0;right:0;padding:0 10px;">
-    <a class="nav-link" href="{{ url_for('main.logout') }}">
+    <a class="nav-link" href="{{ url_for('auth.logout') }}">
       <i class="bi bi-box-arrow-left"></i> 退出登录
     </a>
   </div>
