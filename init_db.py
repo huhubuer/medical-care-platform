@@ -16,7 +16,8 @@ from app_factory import create_app
 from models.models import (db, User, Region, MedicalInstitution, Doctor,
                     Elderly, HealthRecord, HealthWarning,
                     KnowledgeArticle, ServiceProvider,
-                    ServiceType, SchedulingModel)
+                    ServiceType, SchedulingModel, SchedulingTask,
+                    SchedulingProcessLog)
 
 app = create_app('development')
 
@@ -314,49 +315,50 @@ def make_service_providers(regions):
 
 
 def init_database():
-    """主初始化函数"""
+    """主初始化函数（支持重复运行，已有数据自动跳过）"""
     with app.app_context():
         print('🗄️  正在创建数据库表...')
         db.create_all()
 
-        # 检查是否已初始化
-        if User.query.count() > 0:
-            print('⚠️  数据库已有数据，跳过初始化。如需重置，请删除数据库文件后重试。')
-            return
+        # ── 核心数据：仅首次创建 ──────────────────────────
+        if User.query.count() == 0:
+            print('👤 创建管理员账号...')
+            admin = User(username='admin', name='系统管理员', role='admin',
+                         email='admin@medical-care.com', phone='13800000000')
+            admin.set_password('admin123')
+            db.session.add(admin)
 
-        print('👤 创建管理员账号...')
-        admin = User(username='admin', name='系统管理员', role='admin',
-                     email='admin@medical-care.com', phone='13800000000')
-        admin.set_password('admin123')
-        db.session.add(admin)
+            print('🗺️  创建行政区划...')
+            regions = make_regions()
 
-        print('🗺️  创建行政区划...')
-        regions = make_regions()
+            print('🏥 创建医疗机构...')
+            insts = make_institutions(regions)
 
-        print('🏥 创建医疗机构...')
-        insts = make_institutions(regions)
+            print('👨‍⚕️ 创建医生信息...')
+            doctors = make_doctors(insts)
 
-        print('👨‍⚕️ 创建医生信息...')
-        doctors = make_doctors(insts)
+            print('👴 创建老人档案（60人）...')
+            elderly_list = make_elderly(regions, doctors, insts, n=60)
 
-        print('👴 创建老人档案（60人）...')
-        elderly_list = make_elderly(regions, doctors, insts, n=60)
+            print('📊 生成健康记录（约1800条）...')
+            make_health_records(elderly_list, days=90)
 
-        print('📊 生成健康记录（约1800条）...')
-        make_health_records(elderly_list, days=90)
+            print('📚 创建健康知识库...')
+            make_knowledge()
 
-        print('📚 创建健康知识库...')
-        make_knowledge()
+            print('🏠 创建养老服务商...')
+            make_service_providers(regions)
+        else:
+            print('⚠️  核心数据已存在，跳过重复创建。')
 
-        print('🏠 创建养老服务商...')
-        make_service_providers(regions)
-
-        print('📋 创建调度系统基础数据...')
+        # ── 调度系统基础数据：始终检查并补录 ─────────────
+        print('📋 检查调度系统基础数据...')
         make_service_types()
         make_scheduling_models()
+        make_scheduling_tasks()
 
         db.session.commit()
-        print('\n✅ 数据库初始化完成！')
+        print('\n✅ 数据库就绪！')
         print('=' * 45)
         print(f'  老人档案：{Elderly.query.count()} 条')
         print(f'  健康记录：{HealthRecord.query.count()} 条')
@@ -365,6 +367,8 @@ def init_database():
         print(f'  医疗机构：{MedicalInstitution.query.count()} 家')
         print(f'  服务类型：{ServiceType.query.count()} 种')
         print(f'  调度模型：{SchedulingModel.query.count()} 个')
+        print(f'  调度工单：{SchedulingTask.query.count()} 条')
+        print(f'  过程日志：{SchedulingProcessLog.query.count()} 条')
         print('=' * 45)
 
 
@@ -418,6 +422,134 @@ def make_scheduling_models():
             is_active=False
         ))
         print('  ✓ 默认调度模型已创建')
+
+
+# ─── 调度系统：示例工单数据 ──────────────────────────────────────
+def make_scheduling_tasks():
+    """创建示例调度工单（含过程日志），支持重复运行"""
+    if SchedulingTask.query.count() > 0:
+        print('  ✓ 示例工单数据已存在，跳过')
+        return
+
+    elderly_list = Elderly.query.limit(40).all()
+    service_types = ServiceType.query.filter_by(is_active=True).all()
+    providers = ServiceProvider.query.all()
+    admin = User.query.filter_by(username='admin').first()
+
+    if not elderly_list or not service_types or not providers:
+        print('  ⚠ 缺少关联数据（老人/服务类型/服务商），跳过工单生成')
+        return
+
+    STATUSES = ['pending', 'assigned', 'in_progress', 'completed', 'completed',
+                'cancelled', 'completed', 'completed']
+    PRIORITIES = ['low', 'normal', 'normal', 'high', 'urgent']
+    TIME_SLOTS = ['上午', '下午', '晚上']
+
+    task_count = 0
+    log_count = 0
+
+    for i in range(35):
+        # 随机选老人、服务类型、服务商
+        e = random.choice(elderly_list)
+        st = random.choice(service_types)
+        prov = random.choice(providers)
+
+        status = random.choice(STATUSES)
+        priority = random.choice(PRIORITIES)
+
+        # 时间：分散在最近7天
+        days_ago = random.randint(0, 6)
+        created_at = datetime.now() - timedelta(days=days_ago, hours=random.randint(0, 20))
+        scheduled_date = (date.today() - timedelta(days=random.randint(-1, 3)))
+
+        task_no = f'DD{created_at.strftime("%Y%m%d")}{i+1:04d}'
+
+        task = SchedulingTask(
+            task_no=task_no,
+            elderly_id=e.id,
+            service_type_id=st.id,
+            provider_id=prov.id if status != 'pending' else None,
+            status=status,
+            priority=priority,
+            scheduled_date=scheduled_date,
+            scheduled_time_slot=random.choice(TIME_SLOTS),
+            address=f'{e.address}（{st.name}服务）',
+            remark=f'为{e.name}安排{st.name}服务',
+            distance_score=round(random.uniform(60, 98), 1),
+            rating_score=round(random.uniform(65, 100), 1),
+            workload_score=round(random.uniform(50, 95), 1),
+            final_score=round(random.uniform(65, 95), 1),
+            created_by=admin.id if admin else None,
+            created_at=created_at,
+        )
+
+        # 根据状态补充时间字段
+        if status in ('assigned', 'in_progress', 'completed', 'cancelled'):
+            task.assigned_at = created_at + timedelta(minutes=random.randint(5, 30))
+        if status in ('in_progress', 'completed'):
+            task.started_at = task.assigned_at + timedelta(hours=random.randint(1, 12))
+        if status == 'completed':
+            task.completed_at = task.started_at + timedelta(minutes=random.randint(30, 120))
+
+        db.session.add(task)
+        db.session.flush()
+        task_count += 1
+
+        # ── 写过程日志 ────────────────────────────────
+        log1 = SchedulingProcessLog(
+            task_id=task.id, from_status='', to_status='pending',
+            operator_id=admin.id if admin else None,
+            operator_name=admin.name if admin else '系统管理员',
+            action='创建',
+            note=f'创建{st.name}工单，对象：{e.name}'
+        )
+        db.session.add(log1)
+        log_count += 1
+
+        if status in ('assigned', 'in_progress', 'completed', 'cancelled'):
+            log2 = SchedulingProcessLog(
+                task_id=task.id, from_status='pending', to_status='assigned',
+                operator_id=admin.id if admin else None,
+                operator_name=admin.name if admin else '调度员',
+                action='派单',
+                note=f'派单至【{prov.name}】，综合得分={task.final_score}'
+            )
+            db.session.add(log2)
+            log_count += 1
+
+        if status == 'cancelled':
+            log_c = SchedulingProcessLog(
+                task_id=task.id, from_status=status, to_status='cancelled',
+                operator_id=admin.id if admin else None,
+                operator_name=admin.name if admin else '调度员',
+                action='取消',
+                note='用户临时取消预约'
+            )
+            db.session.add(log_c)
+            log_count += 1
+        elif status in ('in_progress', 'completed'):
+            log3 = SchedulingProcessLog(
+                task_id=task.id, from_status='assigned', to_status='in_progress',
+                operator_id=admin.id if admin else None,
+                operator_name=prov.name if prov else '服务员',
+                action='开始服务',
+                note='服务人员已到达，开始服务'
+            )
+            db.session.add(log3)
+            log_count += 1
+
+        if status == 'completed':
+            log4 = SchedulingProcessLog(
+                task_id=task.id, from_status='in_progress', to_status='completed',
+                operator_id=admin.id if admin else None,
+                operator_name=prov.name if prov else '服务员',
+                action='完成',
+                note=f'{st.name}服务已完成，老人满意'
+            )
+            db.session.add(log4)
+            log_count += 1
+
+    print(f'  ✓ 已生成 {task_count} 条示例工单 + {log_count} 条过程日志')
 
 
 if __name__ == '__main__':

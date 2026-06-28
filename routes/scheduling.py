@@ -39,7 +39,10 @@ def tasks_list():
     keyword = request.args.get('keyword', '')
     page = request.args.get('page', 1, type=int)
 
-    query = SchedulingTask.query.join(Elderly).join(ServiceType)
+    query = SchedulingTask.query
+    # 用 outerjoin 避免空表导致查询失败
+    query = query.outerjoin(Elderly, SchedulingTask.elderly_id == Elderly.id)
+    query = query.outerjoin(ServiceType, SchedulingTask.service_type_id == ServiceType.id)
 
     if status:
         query = query.filter(SchedulingTask.status == status)
@@ -64,6 +67,7 @@ def tasks_list():
     return render_template('scheduling/tasks_list.html',
                            tasks=tasks, pagination=pagination,
                            status=status, keyword=keyword,
+                           status_dist=status_dist,
                            elderly_list=elderly_list,
                            service_types=service_types,
                            providers=providers)

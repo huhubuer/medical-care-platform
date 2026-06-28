@@ -34,7 +34,7 @@
   {% for s, label in [('pending','待派单'),('assigned','已派单'),('in_progress','进行中'),('completed','已完成'),('cancelled','已取消')] %}
   <div class="col-md-2">
     <div class="stat-card" style="padding:14px 16px;">
-      <div class="icon-box bg-{{ colors[s] }} bg-opacity-10 text-{{ colors[s }}">
+      <div class="icon-box bg-{{ colors[s] }} bg-opacity-10 text-{{ colors[s] }}">
         <i class="bi bi-{% if s=='pending' %}clock{% elif s=='assigned' %}send{% elif s=='in_progress' %}play-circle{% elif s=='completed' %}check-circle{% else %}x-circle{% endif %}"></i>
       </div>
       <div>
