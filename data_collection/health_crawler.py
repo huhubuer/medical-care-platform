@@ -232,15 +232,32 @@ class IoTDeviceCollector:
 # ─────────────────────────────────────────────────────────────────
 # 批量采集入口
 # ─────────────────────────────────────────────────────────────────
-def run_knowledge_crawl(save_to_db: bool = False):
+def run_knowledge_crawl(save_to_db: bool = False, use_real: bool = True):
     """
     运行知识库采集任务
-    save_to_db=True 时将结果存入数据库
+    use_real=True:  调用真实爬虫，从健康网站爬取真实文章
+    use_real=False: 使用内置模拟数据（用于离线演示）
+    save_to_db=True: 将结果存入数据库
     """
     import sys, os
     sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-    # 模拟已采集的文章数据（实际运行会从网页解析）
+    if use_real:
+        # ── 真实爬取模式 ──
+        # 导入同目录下的真实爬虫模块
+        try:
+            from data_collection.real_crawler import run_real_crawl
+            logger.info('启用真实爬虫模式，正在从健康网站采集数据...')
+            articles = run_real_crawl(max_articles=6, save_to_db=save_to_db)
+            if articles:
+                logger.info(f'真实爬取完成，共获取 {len(articles)} 篇文章')
+                return articles
+            else:
+                logger.warning('真实爬取未获取到数据，降级为模拟数据')
+        except Exception as e:
+            logger.warning(f'真实爬虫加载失败({e})，降级为模拟数据')
+
+    # ── 模拟数据模式（真实爬取失败时的降级方案）──
     mock_articles = [
         {
             'title': '老年高血压的自我管理策略',
@@ -262,7 +279,7 @@ def run_knowledge_crawl(save_to_db: bool = False):
         },
     ]
 
-    logger.info(f'采集完成，共获取 {len(mock_articles)} 篇文章')
+    logger.info(f'采集完成，共获取 {len(mock_articles)} 篇文章（模拟数据）')
 
     if save_to_db:
         from app_factory import create_app

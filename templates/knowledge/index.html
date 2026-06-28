@@ -30,6 +30,22 @@
 
   <!-- 文章列表 -->
   <div class="col-xl-10 col-md-9">
+    <!-- 顶部操作栏：爬取按钮 + 统计信息 -->
+    <div class="chart-card p-3 mb-3 d-flex align-items-center justify-content-between" style="font-size:13px;">
+      <div>
+        <i class="bi bi-robot text-primary me-1"></i>
+        <strong>AI 健康资讯爬虫</strong>
+        {% if crawled_count %}
+        <span class="badge bg-success ms-2">已爬取 {{ crawled_count }} 篇真实文章</span>
+        {% endif %}
+      </div>
+      <form method="POST" action="{{ url_for('knowledge.crawl') }}" style="margin:0;"
+            onsubmit="return confirm('确认从健康网站爬取最新文章？');">
+        <button type="submit" class="btn btn-sm btn-primary" style="font-size:12px;padding:4px 14px;">
+          <i class="bi bi-cloud-download me-1"></i>爬取最新文章
+        </button>
+      </form>
+    </div>
     <div class="row g-3">
       {% for article in pagination.items %}
       <div class="col-xl-4 col-md-6">
