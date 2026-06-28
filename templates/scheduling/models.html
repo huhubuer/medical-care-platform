@@ -1,0 +1,147 @@
+{# templates/scheduling/models.html #}
+{% extends 'base.html' %}
+{% block title %}调度模型管理 - 智慧医养平台{% endblock %}
+{% block page_title %}<i class="bi bi-cpu-fill"></i> 调度模型管理{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-primary btn-sm" onclick="showCreateModal()">
+  <i class="bi bi-plus-lg"></i> 新建模型
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-md-8">
+    <div class="chart-card">
+      <div class="chart-header">
+        <h6><i class="bi bi-cpu"></i> 调度模型列表</h6>
+        <span class="badge bg-primary ms-auto">{{ models|length }} 个模型</span>
+      </div>
+      <div class="chart-body p-0">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr><th>名称</th><th>描述</th><th>距离权重</th><th>评分权重</th><th>忙碌度权重</th><th>状态</th><th>操作</th></tr>
+          </thead>
+          <tbody>
+            {% for m in models %}
+            <tr>
+              <td><strong>{{ m.name }}</strong></td>
+              <td style="font-size:12px;color:#666;">{{ m.description or '-' }}</td>
+              <td>
+                <div class="progress" style="height:6px;width:60px;">
+                  <div class="progress-bar bg-primary" style="width:{{ (m.weight_distance*100)|int }}%"></div>
+                </div>
+                <small>{{ (m.weight_distance*100)|int }}%</small>
+              </td>
+              <td>
+                <div class="progress" style="height:6px;width:60px;">
+                  <div class="progress-bar bg-success" style="width:{{ (m.weight_rating*100)|int }}%"></div>
+                </div>
+                <small>{{ (m.weight_rating*100)|int }}%</small>
+              </td>
+              <td>
+                <div class="progress" style="height:6px;width:60px;">
+                  <div class="progress-bar bg-warning" style="width:{{ (m.weight_workload*100)|int }}%"></div>
+                </div>
+                <small>{{ (m.weight_workload*100)|int }}%</small>
+              </td>
+              <td>
+                {% if m.is_active %}
+                  <span class="badge bg-success"><i class="bi bi-check-circle"></i> 使用中</span>
+                {% else %}
+                  <span class="badge bg-secondary">未启用</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if not m.is_active %}
+                <button class="btn btn-sm btn-outline-success" onclick="location.href='{{ url_for('scheduling.models_activate', mid=m.id) }}'">
+                  <i class="bi bi-check-circle"></i> 启用
+                </button>
+                <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('确认删除？')){let f=document.createElement('form');f.method='POST';f.action='{{ url_for('scheduling.models_delete', mid=m.id) }}';document.body.appendChild(f);f.submit();}">
+                  <i class="bi bi-trash"></i>
+                </button>
+                {% else %}
+                <span class="text-muted" style="font-size:12px;">当前启用</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-center text-muted py-4">暂无调度模型，请先创建</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 说明面板 -->
+  <div class="col-md-4">
+    <div class="chart-card">
+      <div class="chart-header"><h6><i class="bi bi-info-circle"></i> 调度模型说明</h6></div>
+      <div class="chart-body" style="font-size:13px;line-height:1.8;">
+        <p><strong>调度模型</strong>决定派单时如何选择最优服务商：</p>
+        <hr style="margin:8px 0;">
+        <p><strong>距离权重</strong>：服务商到老人的距离，越近得分越高</p>
+        <p><strong>评分权重</strong>：服务商的历史评分，越高得分越高</p>
+        <p><strong>忙碌度权重</strong>：服务商当前工单量，越空闲得分越高</p>
+        <hr style="margin:8px 0;">
+        <p>最终得分 =<br>
+          <code>距离×W₁ + 评分×W₂ + 忙碌度×W₃</code></p>
+        <hr style="margin:8px 0;">
+        <p class="text-muted">⚠️ 同时只能启用一个模型</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 新建模型弹窗 -->
+<div class="modal fade" id="createModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('scheduling.models_create') }}">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-plus-lg"></i> 新建调度模型</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label">模型名称 <span class="text-danger">*</span></label>
+            <input type="text" name="name" class="form-control form-control-sm" placeholder="如：综合优先模型" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">描述</label>
+            <input type="text" name="description" class="form-control form-control-sm" placeholder="模型说明">
+          </div>
+          <div class="mb-2">
+            <label class="form-label">权重配置（自动归一化）</label>
+            <div class="row g-2">
+              <div class="col-4">
+                <label class="form-label" style="font-size:11px;">距离权重</label>
+                <input type="number" name="weight_distance" class="form-control form-control-sm" value="0.4" min="0" max="1" step="0.1">
+              </div>
+              <div class="col-4">
+                <label class="form-label" style="font-size:11px;">评分权重</label>
+                <input type="number" name="weight_rating" class="form-control form-control-sm" value="0.3" min="0" max="1" step="0.1">
+              </div>
+              <div class="col-4">
+                <label class="form-label" style="font-size:11px;">忙碌度权重</label>
+                <input type="number" name="weight_workload" class="form-control form-control-sm" value="0.3" min="0" max="1" step="0.1">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-primary btn-sm">创建模型</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showCreateModal() { new bootstrap.Modal(document.getElementById('createModal')).show(); }
+</script>
+{% endblock %}

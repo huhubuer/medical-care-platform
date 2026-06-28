@@ -13,9 +13,10 @@ from datetime import datetime, date, timedelta
 sys.path.insert(0, os.path.dirname(__file__))
 
 from app_factory import create_app
-from models import (db, User, Region, MedicalInstitution, Doctor,
+from models.models import (db, User, Region, MedicalInstitution, Doctor,
                     Elderly, HealthRecord, HealthWarning,
-                    KnowledgeArticle, ServiceProvider)
+                    KnowledgeArticle, ServiceProvider,
+                    ServiceType, SchedulingModel)
 
 app = create_app('development')
 
@@ -350,6 +351,10 @@ def init_database():
         print('🏠 创建养老服务商...')
         make_service_providers(regions)
 
+        print('📋 创建调度系统基础数据...')
+        make_service_types()
+        make_scheduling_models()
+
         db.session.commit()
         print('\n✅ 数据库初始化完成！')
         print('=' * 45)
@@ -358,10 +363,61 @@ def init_database():
         print(f'  健康预警：{HealthWarning.query.count()} 条')
         print(f'  知识文章：{KnowledgeArticle.query.count()} 篇')
         print(f'  医疗机构：{MedicalInstitution.query.count()} 家')
+        print(f'  服务类型：{ServiceType.query.count()} 种')
+        print(f'  调度模型：{SchedulingModel.query.count()} 个')
         print('=' * 45)
-        print('\n🌐 启动服务：python app.py')
-        print('🔑 管理员账号：admin / admin123')
-        print('🔑 医生账号：doctor01~doctor20 / doctor123')
+
+
+# ─── 调度系统：服务类型基础数据 ──────────────────────────────────
+def make_service_types():
+    """创建服务类型基础数据"""
+    items = [
+        ('助浴', '生活照料', 60),
+        ('助餐', '生活照料', 60),
+        ('助洁', '生活照料', 90),
+        ('助行', '生活照料', 60),
+        ('助医', '医疗护理', 120),
+        ('陪诊', '医疗护理', 180),
+        ('康复训练', '医疗护理', 90),
+        ('心理陪护', '精神慰藉', 60),
+        ('紧急呼叫响应', '生活照料', 30),
+        ('日间托养', '生活照料', 480),
+    ]
+    for name, cat, dur in items:
+        if not ServiceType.query.filter_by(name=name).first():
+            db.session.add(ServiceType(name=name, category=cat, estimated_duration=dur, is_active=True))
+    print('  ✓ 服务类型基础数据已创建')
+
+
+# ─── 调度系统：默认调度模型 ──────────────────────────────────────
+def make_scheduling_models():
+    """创建默认调度模型"""
+    if SchedulingModel.query.count() == 0:
+        db.session.add(SchedulingModel(
+            name='综合优先模型',
+            description='距离、评分、忙碌度三要素综合加权，默认模型',
+            weight_distance=0.4,
+            weight_rating=0.3,
+            weight_workload=0.3,
+            is_active=True
+        ))
+        db.session.add(SchedulingModel(
+            name='距离优先模型',
+            description='优先派单给距离最近的服务商',
+            weight_distance=0.6,
+            weight_rating=0.2,
+            weight_workload=0.2,
+            is_active=False
+        ))
+        db.session.add(SchedulingModel(
+            name='评分优先模型',
+            description='优先派单给历史评分最高的服务商',
+            weight_distance=0.2,
+            weight_rating=0.6,
+            weight_workload=0.2,
+            is_active=False
+        ))
+        print('  ✓ 默认调度模型已创建')
 
 
 if __name__ == '__main__':

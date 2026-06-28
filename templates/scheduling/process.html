@@ -1,0 +1,63 @@
+{# templates/scheduling/process.html #}
+{% extends 'base.html' %}
+{% block title %}调度过程管理 - 智慧医养平台{% endblock %}
+{% block page_title %}<i class="bi bi-list-task"></i> 调度过程管理{% endblock %}
+
+{% block content %}
+<!-- 筛选工具栏 -->
+<div class="page-toolbar">
+  <form class="d-flex gap-2 align-items-center flex-wrap" method="get" action="{{ url_for('scheduling.process_list') }}">
+    <select name="task_id" class="form-select form-select-sm" style="width:180px;">
+      <option value="">全部工单</option>
+      {% for t in tasks %}
+      <option value="{{ t.id }}" {% if task_id==t.id %}selected{% endif %}>{{ t.task_no }} - {{ t.elderly.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="action" class="form-select form-select-sm" style="width:130px;">
+      <option value="">全部操作</option>
+      <option value="创建" {% if action=='创建' %}selected{% endif %}>创建</option>
+      <option value="派单" {% if action=='派单' %}selected{% endif %}>派单</option>
+      <option value="开始服务" {% if action=='开始服务' %}selected{% endif %}>开始服务</option>
+      <option value="完成" {% if action=='完成' %}selected{% endif %}>完成</option>
+      <option value="取消" {% if action=='取消' %}selected{% endif %}>取消</option>
+    </select>
+    <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-search"></i> 筛选</button>
+    <a href="{{ url_for('scheduling.process_list') }}" class="btn btn-sm btn-outline-secondary">重置</a>
+  </form>
+</div>
+
+<!-- 过程日志时间线 -->
+<div class="chart-card">
+  <div class="chart-header">
+    <h6><i class="bi bi-activity"></i> 调度过程日志</h6>
+    <span class="badge bg-primary ms-auto">{{ logs|length }} 条</span>
+  </div>
+  <div class="chart-body" style="max-height:70vh;overflow-y:auto;">
+    {% for log in logs %}
+    <div class="d-flex gap-3 mb-3 pb-3" style="border-bottom:1px solid #f0f0f0;">
+      <!-- 时间线节点 -->
+      <div class="text-center" style="min-width:90px;">
+        <div style="font-size:11px;color:#999;">{{ log.created_at.strftime('%H:%M:%S') }}</div>
+        <div style="font-size:12px;color:#666;">{{ log.created_at.strftime('%m-%d') }}</div>
+      </div>
+      <div style="min-width:32px;">
+        {% set icons = {'创建':'plus-circle text-primary','派单':'send text-info','开始服务':'play-circle text-warning','完成':'check-circle text-success','取消':'x-circle text-secondary'} %}
+        <i class="bi bi-{{ (icons.get(log.action,'circle')).split()[0] }}"
+           style="font-size:20px;color:var(--{{ {'创建':'primary','派单':'info','开始服务':'warning','完成':'success','取消':'secondary'}.get(log.action,'primary') }});"></i>
+      </div>
+      <!-- 内容 -->
+      <div style="flex:1;">
+        <div style="font-weight:600;font-size:14px;">{{ log.action }}</div>
+        <div style="font-size:13px;color:#555;">工单：<code>{{ log.task.task_no if log.task else '-' }}</code></div>
+        <div style="font-size:12px;color:#888;">操作人：{{ log.operator_name }}｜状态：{{ log.from_status or '无' }} → {{ log.to_status }}</div>
+        {% if log.note %}
+        <div style="font-size:12px;color:#666;margin-top:2px;"><em>{{ log.note }}</em></div>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-5">暂无过程日志</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

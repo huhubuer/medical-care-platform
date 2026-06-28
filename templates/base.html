@@ -191,6 +191,28 @@
     <i class="bi bi-lightning-charge-fill"></i> Spark计算任务
   </a>
 
+  <div class="nav-section-label">决策调度</div>
+  <a class="nav-link {% if 'tasks' in (request.endpoint or '') %}active{% endif %}"
+     href="{{ url_for('scheduling.tasks_list') }}">
+    <i class="bi bi-clipboard2-data"></i> 调度任务管理
+  </a>
+  <a class="nav-link {% if 'scheduling_analysis' in (request.endpoint or '') %}active{% endif %}"
+     href="{{ url_for('scheduling.scheduling_analysis') }}">
+    <i class="bi bi-graph-up-arrow"></i> 决策分析
+  </a>
+  <a class="nav-link {% if 'process' in (request.endpoint or '') %}active{% endif %}"
+     href="{{ url_for('scheduling.process_list') }}">
+    <i class="bi bi-list-task"></i> 调度过程管理
+  </a>
+  <a class="nav-link {% if 'models' in (request.endpoint or '') %}active{% endif %}"
+     href="{{ url_for('scheduling.models_list') }}">
+    <i class="bi bi-cpu-fill"></i> 调度模型管理
+  </a>
+  <a class="nav-link {% if 'basedata' in (request.endpoint or '') %}active{% endif %}"
+     href="{{ url_for('scheduling.basedata') }}">
+    <i class="bi bi-database-gear"></i> 基础数据管理
+  </a>
+
   <div style="position:absolute;bottom:16px;left:0;right:0;padding:0 10px;">
     <a class="nav-link" href="{{ url_for('auth.logout') }}">
       <i class="bi bi-box-arrow-left"></i> 退出登录
