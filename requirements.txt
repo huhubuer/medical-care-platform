@@ -25,9 +25,10 @@ scikit-learn==1.5.0
 joblib==1.4.2
 
 # 深度学习（知识点6：PyTorch）
-# torch==2.3.0       # 需单独安装，CPU版本：
-#   pip install torch --index-url https://download.pytorch.org/whl/cpu
-# torchvision==0.18.0
+torch==2.3.0       # CPU版本（无GPU环境）
+# 如有GPU，可安装CUDA版本：
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+torchvision==0.18.0
 
 # 数据可视化(后端)
 matplotlib==3.9.0
