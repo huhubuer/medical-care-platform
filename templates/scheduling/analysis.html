@@ -117,18 +117,29 @@ statusPie.setOption({
 let trendBar = echarts.init(document.getElementById('trendBar'));
 let dates = [], counts = [];
 {% for dt, cnt in daily_count %}
-dates.push('{{ dt.strftime("%m/%d") }}');
+dates.push('{{ dt[5:] }}');
 counts.push({{ cnt }});
 {% endfor %}
 
-trendBar.setOption({
+if (dates.length === 0) {
+  // 无数据时显示提示
+  trendBar.setOption({
+    title: { text: '暂无近7天工单数据', left: 'center', top: '45%',
+             textStyle:{color:'#999',fontSize:13,fontWeight:'normal'} },
+    xAxis: { show:false },
+    yAxis: { show:false },
+    series: []
+  });
+} else {
+  trendBar.setOption({
   color: ['#1565C0'],
   tooltip: {trigger:'axis'},
   xAxis: {type:'category',data:dates,axisLabel:{fontSize:11}},
   yAxis: {type:'value',minInterval:1},
   series:[{type:'bar',data:counts,barWidth:'50%',
     itemStyle:{borderRadius:[4,4,0,0]}}]
-});
+  });
+}
 
 window.addEventListener('resize', () => { statusPie.resize(); trendBar.resize(); });
 </script>

@@ -231,14 +231,16 @@ fetch('/api/chart/health-trend')
     chart.setOption({
       tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
       legend: { data: ['平均收缩压(mmHg)', '平均血糖(mmol/L)'],
-                top: 0, right: 0, textStyle: { fontSize: 12 } },
-      grid: { top: 36, right: 20, bottom: 36, left: 56 },
+                top: -4, right: 60, textStyle: { fontSize: 12 },
+                itemWidth: 18, itemHeight: 10, itemGap: 20 },
+      grid: { top: 40, right: 70, bottom: 36, left: 56 },
       xAxis: { type: 'category', data: data.dates,
                axisLabel: { fontSize: 11 } },
       yAxis: [
         { type: 'value', name: 'mmHg', min: 100, max: 180,
           axisLabel: { fontSize: 11 } },
         { type: 'value', name: 'mmol/L', min: 4, max: 12,
+          offset: 8,
           axisLabel: { fontSize: 11 } }
       ],
       series: [
@@ -248,8 +250,15 @@ fetch('/api/chart/health-trend')
           itemStyle: { color: '#1565C0' },
           areaStyle: { color: { type:'linear', x:0,y:0,x2:0,y2:1,
             colorStops:[{offset:0,color:'rgba(21,101,192,.2)'},{offset:1,color:'rgba(21,101,192,.02)'}]}},
-          markLine: { data: [{ yAxis: 140, name: '警戒线' }],
-                      lineStyle: { color: '#E53935', type: 'dashed' } }
+          markLine: {
+            silent: true,
+            symbol: 'none',
+            data: [{ yAxis: 140, name: '警戒线' }],
+            lineStyle: { color: '#E53935', type: 'dashed', width: 1.5 },
+            label: { show: true, formatter: '高血压警戒线 140',
+                     position: 'insideEndTop', color: '#E53935',
+                     fontSize: 10, fontWeight: 'bold' }
+          }
         },
         { name: '平均血糖(mmol/L)', type: 'line', smooth: true,
           yAxisIndex: 1, data: data.avg_sugar,

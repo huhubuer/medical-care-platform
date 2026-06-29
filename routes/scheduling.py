@@ -280,17 +280,18 @@ def basedata_service_type_toggle(sid):
 @login_required
 def scheduling_analysis():
     """调度决策分析页"""
-    from sqlalchemy import func, cast, Date
+    from sqlalchemy import func
 
     # 工单状态分布
     status_dist = db.session.query(
         SchedulingTask.status, func.count(SchedulingTask.id)
     ).group_by(SchedulingTask.status).all()
 
-    # 今日工单数
+    # 今日工单数（SQLite 用 func.date 提取日期）
     today = date.today()
+    today_str = today.strftime('%Y-%m-%d')
     today_count = SchedulingTask.query.filter(
-        cast(SchedulingTask.created_at, Date) == today
+        func.date(SchedulingTask.created_at) == today_str
     ).count()
 
     # 完成率
@@ -298,13 +299,13 @@ def scheduling_analysis():
     completed = SchedulingTask.query.filter_by(status='completed').count()
     completion_rate = round(completed / total * 100, 1) if total > 0 else 0
 
-    # 近7天工单趋势
+    # 近7天工单趋势（SQLite 兼容写法）
     from datetime import timedelta
-    week_ago = today - timedelta(days=6)
+    week_ago_str = (today - timedelta(days=6)).strftime('%Y-%m-%d')
     daily_count = db.session.query(
-        cast(SchedulingTask.created_at, Date).label('dt'),
+        func.date(SchedulingTask.created_at).label('dt'),
         func.count(SchedulingTask.id)
-    ).filter(cast(SchedulingTask.created_at, Date) >= week_ago
+    ).filter(func.date(SchedulingTask.created_at) >= week_ago_str
     ).group_by('dt').all()
 
     # 服务商接单排行
