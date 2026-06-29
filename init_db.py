@@ -185,11 +185,17 @@ def make_health_records(elderly_list, days=90):
                 second=random.randint(0, 59)
             )
 
+            # 收缩压：高血压患者约70%记录偏高，不代表每条都高
             base_sys = 150 if has_hyper else 120
+            if has_hyper and has_dm and random.random() < 0.35:
+                base_sys = 120  # 共病患者35%记录只反映血糖问题
             sys_bp = round(base_sys + random.gauss(0, 10), 1)
             dias_bp = round(sys_bp * 0.65 + random.gauss(0, 5), 1)
 
+            # 血糖：糖尿病患者约65%记录偏高，不一定每次测量都高
             base_sugar = 8.5 if has_dm else 5.2
+            if has_dm and has_hyper and random.random() < 0.30:
+                base_sugar = 5.2  # 共病患者30%记录只反映血压问题
             sugar = round(base_sugar + random.gauss(0, 0.8), 1)
 
             hr = round(random.gauss(75, 8), 0)
