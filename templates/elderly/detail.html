@@ -247,20 +247,22 @@ const trendHr     = {{ trend_hr     | safe }};
   const chart = echarts.init(document.getElementById('chart-vitals-trend'));
   chart.setOption({
     tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
-    legend: { data: ['收缩压','舒张压','血糖','心率'], top: 4, right: 10,
-              textStyle: { fontSize: 11 } },
-    grid: { top: 36, right: 60, bottom: 36, left: 56 },
+    legend: { data: ['收缩压','舒张压','血糖','心率'], top: 0,
+              textStyle: { fontSize: 11 }, itemWidth: 14, itemHeight: 8, itemGap: 16 },
+    grid: { top: 36, right: 20, bottom: 40, left: 56 },
     xAxis: { type: 'category', data: trendDates,
              axisLabel: { fontSize: 10, rotate: 30 } },
     yAxis: [
-      { type: 'value', name: 'mmHg/bpm', axisLabel: { fontSize: 10 } },
+      { type: 'value', name: 'mmHg/bpm', nameLocation: 'middle', nameGap: 35, axisLabel: { fontSize: 10 } },
       { type: 'value', name: 'mmol/L', min: 2, max: 15, axisLabel: { fontSize: 10 } }
     ],
     series: [
       { name: '收缩压', type: 'line', smooth: true, yAxisIndex: 0,
         data: trendSys, lineStyle: { color: '#1565C0', width: 2 },
         itemStyle: { color: '#1565C0' }, symbol: 'none',
-        markLine: { data:[{yAxis:140}], lineStyle:{color:'#E53935',type:'dashed'} }
+        markLine: { silent: true, symbol: 'none',
+          data:[{yAxis:140, label:{formatter:'⚠ 高血压≥140', position:'insideStartTop', color:'#E53935', fontSize:10, backgroundColor:'#fffef0', padding:[2,4], borderRadius:3}}],
+          lineStyle:{color:'#E53935',type:'dashed'} }
       },
       { name: '舒张压', type: 'line', smooth: true, yAxisIndex: 0,
         data: trendDias, lineStyle: { color: '#42A5F5', width: 1.5 },
@@ -269,7 +271,9 @@ const trendHr     = {{ trend_hr     | safe }};
       { name: '血糖', type: 'line', smooth: true, yAxisIndex: 1,
         data: trendSugar, lineStyle: { color: '#FF9800', width: 2 },
         itemStyle: { color: '#FF9800' }, symbol: 'none',
-        markLine: { data:[{yAxis:7.0}], lineStyle:{color:'#E65100',type:'dashed'} }
+        markLine: { silent: true, symbol: 'none',
+          data:[{yAxis:7.0, label:{formatter:'⚠ 血糖≥7.0', position:'insideStartTop', color:'#E65100', fontSize:10, backgroundColor:'#fff8e1', padding:[2,4], borderRadius:3}}],
+          lineStyle:{color:'#E65100',type:'dashed'} }
       },
       { name: '心率', type: 'line', smooth: true, yAxisIndex: 0,
         data: trendHr, lineStyle: { color: '#26C6DA', width: 1.5, type: 'dashed' },
