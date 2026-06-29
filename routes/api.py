@@ -152,7 +152,6 @@ def predict_risk():
 
 @api_bp.route('/predict/clustering')
 @login_required
-@cache.cached(timeout=1800, key_prefix='api_clustering')
 def clustering():
     """健康聚类分析（知识点6）"""
     from ml_models.health_predictor import get_clustering_data
