@@ -9,12 +9,14 @@ from sqlalchemy import desc, func
 
 from models.models import (Elderly, HealthRecord, HealthWarning,
                             MedicalInstitution)
+from utils.cache import cache
 
 dashboard_bp = Blueprint('dashboard', __name__)
 
 
 @dashboard_bp.route('/dashboard')
 @login_required
+@cache.cached(timeout=60)  # 仪表盘数据缓存 60 秒，避免每次切换都跑全量查询
 def index():
     """主仪表盘 - Flask + Jinja2 模板渲染"""
     total_elderly = Elderly.query.count()
@@ -44,7 +46,7 @@ def index():
             monthly_data[label] = {'未处理': 0, '已处理': 0}
         key = '已处理' if resolved else '未处理'
         monthly_data[label][key] = cnt
-    
+
     months = list(monthly_data.keys())
     unresolved_counts = [monthly_data[m]['未处理'] for m in months]
     resolved_counts = [monthly_data[m]['已处理'] for m in months]

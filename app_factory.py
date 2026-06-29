@@ -105,6 +105,22 @@ def create_app(config_name: str = 'default') -> Flask:
     except ImportError:
         pass
 
+    # 初始化响应压缩（Gzip/Brotli）—— HTML/JSON/CSS/JS 自动压缩 60-80%
+    try:
+        from flask_compress import Compress
+        Compress(app)
+    except ImportError:
+        pass
+
+    # 静态资源浏览器缓存（生产环境）—— 减少重复下载 CSS/JS/图片
+    if not app.debug:
+        @app.after_request
+        def _set_static_cache(resp):
+            from flask import request
+            if request.path.startswith('/static/'):
+                resp.headers['Cache-Control'] = 'public, max-age=86400'  # 1天
+            return resp
+
     # Flask-Login 配置
     login_manager = LoginManager(app)
     login_manager.login_view = 'auth.login'

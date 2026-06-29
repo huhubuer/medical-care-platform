@@ -4,12 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}智慧医养大数据公共服务平台{% endblock %}</title>
-  <!-- Bootstrap 5 -->
-  <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
-  <!-- Bootstrap Icons -->
-  <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap-icons/1.11.1/font/bootstrap-icons.min.css" rel="stylesheet">
-  <!-- ECharts 5 (知识点5) -->
-  <script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+  <!-- 本地静态资源（启动更快，断网也能跑） -->
+  <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/bootstrap-icons.min.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <style>
     :root {
       --primary:   #1565C0;
@@ -264,8 +262,10 @@
 <!-- Toast容器 -->
 <div id="toast-container"></div>
 
-<!-- Bootstrap 5 JS -->
-<script src="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+<!-- Bootstrap 5 JS - 本地 -->
+<script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+<!-- ECharts 5 (知识点5) - 本地, 放在内联JS之前保证 echarts 已定义 -->
+<script src="{{ url_for('static', filename='js/echarts.min.js') }}"></script>
 <script>
   // 全局工具函数
   function showToast(msg, type='success') {
