@@ -10,6 +10,7 @@
 
 使用 Requests + BeautifulSoup4，带随机延迟，遵守 robots.txt。
 """
+import re
 import time
 import random
 import logging
@@ -221,14 +222,15 @@ def crawl_article_detail(article: Dict) -> Optional[Dict]:
         '相关问答', '相关专题',
         '问：',  # 问答残留开头
     ]
+    # 日期正则（匹配 2025-09-27 / 2025年09月27日 等）
+    date_pattern = re.compile(r'^\d{4}[-/年]\d{1,2}[-/月]\d{1,2}[日]?$')
     lines = content.split('\n')
     cleaned_lines = []
-    skip_rest = False
     for line in lines:
         stripped = line.strip()
         if not stripped:
             continue
-        # 遇到"参考资料/参考文献"后保留，其余标记触发截断
+        # 遇到"参考资料/参考文献"后保留
         if any(m in stripped for m in ['参考资料', '参考文献']):
             cleaned_lines.append(stripped)
             continue
@@ -237,10 +239,43 @@ def crawl_article_detail(article: Dict) -> Optional[Dict]:
         # 跳过纯链接/纯数字行
         if stripped.startswith('http') or stripped.startswith('www.'):
             continue
+        # 跳过日期行（相关推荐列表常见格式：标题 + 日期交替）
+        if date_pattern.match(stripped):
+            continue
         # 跳过太短的（可能是UI文案）
         if len(stripped) <= 3 and not any(c in stripped for c in '，。！？'):
             continue
         cleaned_lines.append(stripped)
+
+    # ── 尾部清理：检测"标题+日期"交替的推荐列表残余 ──
+    # 从尾部扫描，如果发现连续的短标题行（<40字且不是完整句子），说明是推荐列表尾巴
+    def _is_title_like(line):
+        """判断一行是否像文章标题（短、无句号、以问号/吗结尾等）"""
+        if len(line) > 40:
+            return False
+        if '。' in line:
+            return False
+        if len(line) < 8:
+            return False
+        return True
+
+    # 从尾部找连续标题行
+    cut_idx = len(cleaned_lines)
+    title_cnt = 0
+    for i in range(len(cleaned_lines) - 1, -1, -1):
+        if _is_title_like(cleaned_lines[i]):
+            title_cnt += 1
+        else:
+            # 允许偶尔穿插非标题行（如空白、纯数字已被过滤），但连续2个非标题就停
+            if title_cnt >= 3 and _is_title_like(cleaned_lines[i]):
+                title_cnt += 1
+                continue
+            if title_cnt >= 3:
+                cut_idx = i + 1
+            break
+
+    if title_cnt >= 3:
+        cleaned_lines = cleaned_lines[:cut_idx]
 
     content = '\n'.join(cleaned_lines)
 
