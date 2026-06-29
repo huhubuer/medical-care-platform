@@ -12,12 +12,11 @@
       <option value="high"     {% if severity=='high'     %}selected{% endif %}>高级预警</option>
       <option value="critical" {% if severity=='critical' %}selected{% endif %}>危急预警</option>
     </select>
-    <div class="form-check form-switch ms-2">
-      <input class="form-check-input" type="checkbox" id="resolvedSwitch"
-             name="resolved" value="1" onchange="this.form.submit()"
-             {% if resolved=='1' %}checked{% endif %}>
-      <label class="form-check-label" for="resolvedSwitch" style="font-size:13px;">显示已处置</label>
-    </div>
+    <select name="resolved" class="form-select ms-2" style="width:130px;border-radius:8px;" onchange="this.form.submit()">
+      <option value=""    {% if resolved=='' %}selected{% endif %}>全部状态</option>
+      <option value="0"   {% if resolved=='0' %}selected{% endif %}>待处置</option>
+      <option value="1"   {% if resolved=='1' %}selected{% endif %}>已处置</option>
+    </select>
     <button type="submit" class="btn btn-primary" style="border-radius:8px;">筛选</button>
     <a href="{{ url_for('warnings.list_view') }}" class="btn btn-outline-secondary" style="border-radius:8px;">重置</a>
     <span class="text-muted ms-auto" style="font-size:13px;">共 {{ pagination.total }} 条</span>

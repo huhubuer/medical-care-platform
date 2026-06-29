@@ -17,12 +17,13 @@ warnings_bp = Blueprint('warnings', __name__)
 def list_view():
     page = request.args.get('page', 1, type=int)
     severity = request.args.get('severity', '')
-    resolved = request.args.get('resolved', '0')
+    resolved = request.args.get('resolved', '')   # 空=全部，0=待处置，1=已处置
 
     query = HealthWarning.query
     if severity:
         query = query.filter_by(severity=severity)
-    query = query.filter_by(is_resolved=(resolved == '1'))
+    if resolved != '':                            # 仅当明确选择时才过滤
+        query = query.filter_by(is_resolved=(resolved == '1'))
 
     pagination = query.order_by(desc(HealthWarning.created_at)).paginate(
         page=page, per_page=20, error_out=False
