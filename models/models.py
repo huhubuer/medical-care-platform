@@ -337,3 +337,35 @@ class SchedulingProcessLog(db.Model):
 
     task = db.relationship('SchedulingTask', backref='process_logs')
     operator = db.relationship('User', backref='process_logs')
+
+# ────────────────────────────────────────────
+# 家属绑定表（供小程序/网页端家属查看入口）
+# ────────────────────────────────────────────
+class FamilyMember(db.Model):
+    __tablename__ = 'family_members'
+
+    id = db.Column(db.Integer, primary_key=True)
+    elderly_id = db.Column(db.Integer, db.ForeignKey('elderly.id'), nullable=False, index=True)
+    name = db.Column(db.String(50), nullable=False)
+    phone = db.Column(db.String(20), nullable=False, index=True)
+    relation = db.Column(db.String(20))       # 儿子 | 女儿 | 配偶 | 其他
+    token = db.Column(db.String(64), unique=True, index=True)
+    token_expire = db.Column(db.DateTime)
+    last_view_time = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+
+    elderly = db.relationship('Elderly', backref='family_members')
+
+
+# ────────────────────────────────────────────
+# 家属查看日志
+# ────────────────────────────────────────────
+class FamilyViewLog(db.Model):
+    __tablename__ = 'family_view_logs'
+
+    id = db.Column(db.Integer, primary_key=True)
+    family_id = db.Column(db.Integer, db.ForeignKey('family_members.id'), nullable=False)
+    view_time = db.Column(db.DateTime, default=datetime.now)
+    ip_address = db.Column(db.String(50))
+
+

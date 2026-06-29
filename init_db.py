@@ -19,6 +19,9 @@ from models.models import (db, User, Region, MedicalInstitution, Doctor,
                     ServiceType, SchedulingModel, SchedulingTask,
                     SchedulingProcessLog)
 
+                    KnowledgeArticle, ServiceProvider, FamilyMember)
+
+
 app = create_app('development')
 
 # ─── 随机种子，保证可复现 ───────────────────────────────────────
@@ -314,6 +317,35 @@ def make_service_providers(regions):
     db.session.add_all(providers)
 
 
+def make_family_members(elderly_list):
+    """创建家属绑定数据（供小程序登录测试）"""
+    # 固定的测试账号，方便调试
+    test_accounts = [
+        # (手机号, 姓名, 关系, 老人索引)
+        ('13800000001', '张大明', '儿子', 0),
+        ('13800000001', '张大明', '儿子', 1),
+        ('13800000002', '李小红', '女儿', 0),
+        ('13800000002', '李小红', '女儿', 2),
+        ('13800000003', '王建国', '配偶', 3),
+        ('13900000001', '赵小丽', '女儿', 4),
+        ('13900000001', '赵小丽', '女儿', 5),
+        ('13900000002', '刘伟', '儿子', 6),
+        ('13900000003', '孙芳', '孙女', 7),
+        ('13900000004', '周强', '孙子', 8),
+    ]
+    members = []
+    for phone, name, rel, idx in test_accounts:
+        if idx < len(elderly_list):
+            members.append(FamilyMember(
+                elderly_id=elderly_list[idx].id,
+                name=name,
+                phone=phone,
+                relation=rel,
+            ))
+    db.session.add_all(members)
+    return members
+
+
 def init_database():
     """主初始化函数（支持重复运行，已有数据自动跳过）"""
     with app.app_context():
@@ -356,6 +388,9 @@ def init_database():
         make_service_types()
         make_scheduling_models()
         make_scheduling_tasks()
+
+        print('👪 创建家属绑定...')
+        make_family_members(elderly_list)
 
         db.session.commit()
         print('\n✅ 数据库就绪！')
@@ -550,6 +585,12 @@ def make_scheduling_tasks():
             log_count += 1
 
     print(f'  ✓ 已生成 {task_count} 条示例工单 + {log_count} 条过程日志')
+
+        print('\n🌐 启动服务：python app.py')
+        print('🔑 管理员账号：admin / admin123')
+        print('🔑 医生账号：doctor01~doctor20 / doctor123')
+        print('📱 小程序家属测试：任意号码 13800000001~13800000005')
+
 
 
 if __name__ == '__main__':

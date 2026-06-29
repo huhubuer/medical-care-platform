@@ -21,6 +21,7 @@ from .analysis import analysis_bp
 from .knowledge import knowledge_bp
 from .scheduling import scheduling_bp
 from .api import api_bp
+from .miniprogram_api import mp_bp
 
 
 def register_blueprints(app: Flask) -> None:
@@ -35,6 +36,7 @@ def register_blueprints(app: Flask) -> None:
 
     # JSON API 蓝图统一加 /api 前缀
     app.register_blueprint(api_bp, url_prefix='/api')
+    app.register_blueprint(mp_bp, url_prefix='/api')
 
 
 __all__ = [
