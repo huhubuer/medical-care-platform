@@ -227,6 +227,42 @@ def tasks_cancel(tid):
     return redirect(url_for('scheduling.tasks_list'))
 
 
+@scheduling_bp.route('/scheduling/tasks/<int:tid>/score', methods=['POST'])
+@login_required
+def tasks_score(tid):
+    """服务评分（仅已完成工单可评）"""
+    task = SchedulingTask.query.get_or_404(tid)
+    if task.status != 'completed':
+        flash('只能对已完成的工单进行评分', 'warning')
+        return redirect(url_for('scheduling.tasks_list'))
+
+    score = request.form.get('score', type=float)
+    if not score or score < 0 or score > 100:
+        flash('请输入有效的评分（0-100）', 'warning')
+        return redirect(url_for('scheduling.tasks_list'))
+
+    task.final_score = round(score, 1)
+
+    # 更新服务商平均评分
+    if task.provider:
+        provider = task.provider
+        completed_tasks = SchedulingTask.query.filter_by(
+            provider_id=provider.id, status='completed'
+        ).filter(SchedulingTask.final_score.isnot(None)).all()
+        total = sum(t.final_score for t in completed_tasks)
+        provider.rating = round(total / len(completed_tasks), 1) if completed_tasks else 5.0
+
+    log = SchedulingProcessLog(
+        task_id=task.id, from_status='completed', to_status='completed',
+        operator_id=current_user.id, operator_name=current_user.name,
+        action='评分', note=f'评分: {score}分'
+    )
+    db.session.add(log)
+    db.session.commit()
+    flash(f'工单 {task.task_no} 评分成功：{score}分', 'success')
+    return redirect(url_for('scheduling.tasks_list'))
+
+
 # ══════════════════════════════════════════════
 # 2. 基础数据管理
 # ══════════════════════════════════════════════

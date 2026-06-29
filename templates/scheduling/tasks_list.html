@@ -74,7 +74,19 @@
           </td>
           <td>{{ t.scheduled_date or '-' }}</td>
           <td>{{ t.provider.name if t.provider else '未派单' }}</td>
-          <td>{{ '%.1f' % t.final_score if t.final_score else '-' }}</td>
+          <td>
+            {% if t.status == 'completed' %}
+              {% if t.final_score %}
+                <span class="fw-bold text-success">{{ '%.1f' % t.final_score }}</span>
+              {% else %}
+                <button class="btn btn-sm btn-outline-warning" onclick="showScoreModal({{ t.id }}, '{{ t.task_no }}')">
+                  <i class="bi bi-star"></i> 评分
+                </button>
+              {% endif %}
+            {% else %}
+              <span class="text-muted">-</span>
+            {% endif %}
+          </td>
           <td>
             <!-- 操作按钮 -->
             {% if t.status == 'pending' %}
@@ -221,6 +233,32 @@
     </div>
   </div>
 </div>
+
+<!-- 服务评分弹窗 -->
+<div class="modal fade" id="scoreModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <form method="post" id="scoreForm">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-star-fill text-warning"></i> 服务评分</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted mb-2 small" id="scoreTaskNo"></p>
+          <label class="form-label">服务评分（0-100）<span class="text-danger">*</span></label>
+          <input type="number" name="score" class="form-control form-control-sm"
+                 min="0" max="100" step="0.1" placeholder="请输入分数" required
+                 style="font-size:18px;font-weight:600;text-align:center;color:#f59e0b;">
+          <div class="form-text text-center mt-1">参考标准：优秀≥90 良好≥80 合格≥60 不合格&lt;60</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-warning btn-sm"><i class="bi bi-star-fill"></i> 提交评分</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -241,6 +279,12 @@ function confirmAction(tid, action, msg) {
   form.action = '/scheduling/tasks/' + tid + '/' + action;
   document.body.appendChild(form);
   form.submit();
+}
+
+function showScoreModal(tid, taskNo) {
+  document.getElementById('scoreForm').action = '/scheduling/tasks/' + tid + '/score';
+  document.getElementById('scoreTaskNo').textContent = '工单：' + taskNo;
+  new bootstrap.Modal(document.getElementById('scoreModal')).show();
 }
 </script>
 {% endblock %}

@@ -323,7 +323,7 @@ def make_knowledge():
                 summary=summary,
                 content=content,
                 tags=f'{cat},老年,健康',
-                source='平台编辑',
+                source='爬虫采集-健康网',
                 view_count=random.randint(50, 2000)
             ))
     db.session.add_all(items)
@@ -479,7 +479,7 @@ def make_scheduling_tasks():
             distance_score=round(random.uniform(60, 98), 1),
             rating_score=round(random.uniform(65, 100), 1),
             workload_score=round(random.uniform(50, 95), 1),
-            final_score=round(random.uniform(65, 95), 1),
+            final_score=round(random.uniform(65, 95), 1) if status == 'completed' else None,
             created_by=admin.id if admin else None,
             created_at=created_at,
         )
@@ -605,6 +605,10 @@ def init_database():
         # ── 预警数据：始终检查并补录 ───────────────────
         print('🔔 检查预警数据...')
         make_warnings()
+
+        # ── 知识库数据：修复source + 补充文章 ──────────
+        print('📚 检查知识库数据...')
+        fix_knowledge_articles()
 
         # ── 家属绑定 ────────────────────────────────
         print('👪 创建家属绑定...')
