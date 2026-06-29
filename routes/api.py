@@ -28,7 +28,7 @@ def dashboard_stats():
         'total_elderly': Elderly.query.count(),
         'warning_count': HealthWarning.query.filter_by(is_resolved=False).count(),
         'today_records': HealthRecord.query.filter(
-            func.date(HealthRecord.record_date) == datetime.today().date()).count(),
+            func.date(HealthRecord.record_date) == datetime.today().strftime('%Y-%m-%d')).count(),
         'institution_count': MedicalInstitution.query.count(),
     })
 
@@ -40,8 +40,7 @@ def dashboard_stats():
 @login_required
 @cache.cached(timeout=300, key_prefix='api_disease_dist')
 def disease_distribution():
-    """慢病分布饼图数据（知识点4：Pandas）"""
-    import pandas as pd
+    """慢病分布饼图数据"""
     rows = Elderly.query.with_entities(Elderly.chronic_diseases).all()
     disease_counter = {}
     for (diseases_json,) in rows:
@@ -51,32 +50,37 @@ def disease_distribution():
                     disease_counter[d] = disease_counter.get(d, 0) + 1
             except (json.JSONDecodeError, TypeError):
                 pass
-    df = pd.DataFrame(list(disease_counter.items()), columns=['name', 'value'])
-    df = df.sort_values('value', ascending=False)
-    return jsonify(df.to_dict(orient='records'))
+    # 按数量降序排列
+    sorted_items = sorted(disease_counter.items(), key=lambda x: x[1], reverse=True)
+    return jsonify([{'name': k, 'value': v} for k, v in sorted_items])
 
 
 @api_bp.route('/chart/age-distribution')
 @login_required
 @cache.cached(timeout=300, key_prefix='api_age_dist')
 def age_distribution():
-    """年龄分布柱状图（知识点4：Pandas）"""
-    import pandas as pd
+    """年龄分布柱状图"""
     rows = Elderly.query.with_entities(Elderly.age).all()
-    df = pd.DataFrame([r[0] for r in rows], columns=['age'])
     bins = [60, 65, 70, 75, 80, 85, 90, 100]
     labels = ['60-64', '65-69', '70-74', '75-79', '80-84', '85-89', '90+']
-    df['group'] = pd.cut(df['age'], bins=bins, labels=labels, right=False)
-    result = df['group'].value_counts().reindex(labels).fillna(0)
-    return jsonify({'labels': labels, 'data': result.tolist()})
+    counts = [0] * len(labels)
+    for (age,) in rows:
+        if age is not None:
+            for i in range(len(bins) - 1):
+                if bins[i] <= age < bins[i + 1]:
+                    counts[i] += 1
+                    break
+            else:
+                # age >= 100
+                counts[-1] += 1
+    return jsonify({'labels': labels, 'data': counts})
 
 
 @api_bp.route('/chart/health-trend')
 @login_required
 @cache.cached(timeout=300, key_prefix='api_health_trend')
 def health_trend():
-    """近30天血压/血糖平均趋势（知识点4：Pandas）"""
-    import pandas as pd
+    """近30天血压/血糖平均趋势"""
     thirty_days_ago = datetime.now() - timedelta(days=30)
     records = HealthRecord.query.filter(
         HealthRecord.record_date >= thirty_days_ago
@@ -86,13 +90,20 @@ def health_trend():
         func.avg(HealthRecord.blood_sugar).label('avg_sugar'),
     ).group_by(func.date(HealthRecord.record_date)).order_by('day').all()
 
-    df = pd.DataFrame(records, columns=['day', 'avg_sys', 'avg_sugar'])
-    df['day'] = pd.to_datetime(df['day']).dt.strftime('%m-%d')
-    df = df.round(1).fillna(0)
+    dates = []
+    avg_sys = []
+    avg_sugar = []
+    for day_val, sys_val, sugar_val in records:
+        # SQLite 返回的是字符串日期，截取 MM-DD
+        ds = str(day_val)
+        dates.append(ds[5:] if len(ds) >= 10 else ds)
+        avg_sys.append(round(float(sys_val), 1) if sys_val else 0)
+        avg_sugar.append(round(float(sugar_val), 1) if sugar_val else 0)
+
     return jsonify({
-        'dates':     df['day'].tolist(),
-        'avg_sys':   df['avg_sys'].tolist(),
-        'avg_sugar': df['avg_sugar'].tolist(),
+        'dates':     dates,
+        'avg_sys':   avg_sys,
+        'avg_sugar': avg_sugar,
     })
 
 
@@ -100,19 +111,18 @@ def health_trend():
 @login_required
 @cache.cached(timeout=300, key_prefix='api_warning_stats')
 def warning_stats():
-    """预警类型分布（知识点4：Pandas）"""
-    import pandas as pd
+    """预警类型分布"""
     rows = (HealthWarning.query
             .with_entities(HealthWarning.warning_type,
                            func.count(HealthWarning.id).label('cnt'))
             .group_by(HealthWarning.warning_type).all())
-    df = pd.DataFrame(rows, columns=['type', 'count'])
     label_map = {
         'high_bp': '高血压预警', 'high_sugar': '高血糖预警',
         'low_spo2': '低血氧预警', 'arrhythmia': '心律异常'
     }
-    df['type'] = df['type'].map(label_map).fillna(df['type'])
-    return jsonify(df.to_dict(orient='records'))
+    result = [{'type': label_map.get(r.warning_type, r.warning_type),
+               'count': r.cnt} for r in rows]
+    return jsonify(result)
 
 
 @api_bp.route('/chart/regional-distribution')

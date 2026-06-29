@@ -248,10 +248,12 @@ fetch('/api/chart/disease-distribution')
     const chart = echarts.init(document.getElementById('chart-disease'));
     chart.setOption({
       tooltip: { trigger: 'item', formatter: '{b}: {c}人 ({d}%)' },
-      legend:  { bottom: 0, textStyle: { fontSize: 11 } },
+      legend:  { bottom: 0, textStyle: { fontSize: 10 }, width: 200,
+                 formatter: function(name) { return name.length > 4 ? name.slice(0,4)+'…' : name; } },
       series: [{
         type: 'pie', radius: ['38%', '66%'], center: ['50%', '44%'],
-        label: { formatter: '{b}\n{d}%', fontSize: 11 },
+        label: { show: false },
+        labelLine: { show: false },
         data: data,
         itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 }
       }]
@@ -306,22 +308,42 @@ fetch('/api/chart/health-trend')
 
 // ── 图表4：预警类型分布（环形图）────────────────────────────
 // API 返回格式：[{type:"高血压预警",count:45}, ...]
-fetch('/api/chart/warning-stats')
-  .then(r => r.json())
-  .then(data => {
-    const chart = echarts.init(document.getElementById('chart-warning'));
-    chart.setOption({
-      tooltip: { trigger: 'item', formatter: '{b}: {c}次 ({d}%)' },
-      legend:  { bottom: 0, textStyle: { fontSize: 11 } },
-      series: [{
-        type: 'pie', radius: ['42%', '70%'], center: ['50%', '44%'],
-        label: { show: true, formatter: '{b}\n{c}次', fontSize: 10 },
-        data: data,
-        itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 }
-      }]
+// 需要转换为 ECharts 饼图格式 {name, value}
+(function() {
+  var container = document.getElementById('chart-warning');
+  if (!container) return;
+  fetch('/api/chart/warning-stats')
+    .then(function(r) { if (!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(function(raw) {
+      var chart = echarts.init(container);
+      if (!raw || !Array.isArray(raw) || raw.length === 0) {
+        chart.setOption({title:{text:'暂无预警数据',left:'center',top:'45%',
+          textStyle:{color:'#999',fontSize:13}}, series:[]});
+        window.addEventListener('resize', function(){ chart.resize(); });
+        return;
+      }
+      // 关键：把 {type,count} 映射为 ECharts 需要的 {name,value}
+      var pieData = raw.map(function(d) {
+        return { name: d.type, value: d.count };
+      });
+      chart.setOption({
+        tooltip: { trigger: 'item', formatter: '{b}: {c}次 ({d}%)' },
+        legend:  { bottom: 0, textStyle: { fontSize: 10 }, width: 200,
+                   formatter: function(name) { return name.length > 4 ? name.slice(0,4)+'…' : name; } },
+        series: [{
+          type: 'pie', radius: ['42%', '70%'], center: ['50%', '44%'],
+          label: { show: false },
+          labelLine: { show: false },
+          data: pieData,
+          itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 }
+        }]
+      });
+      window.addEventListener('resize', function(){ chart.resize(); });
+    })
+    .catch(function(err) {
+      container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#e53935;font-size:12px;">加载失败: '+err.message+'</div>';
     });
-    window.addEventListener('resize', () => chart.resize());
-  });
+})();
 
 // ═══════════════════════════════════════════════════════
 // 第2部分：原有功能（聚类散点图、风险预测、HDFS状态）

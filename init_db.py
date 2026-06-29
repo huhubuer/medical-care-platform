@@ -171,14 +171,19 @@ def make_health_records(elderly_list, days=90):
     为每位老人生成近90天健康记录，模拟IoT设备上传
     """
     records_all = []
-    warnings_all = []
 
     for e in elderly_list:
         has_hyper = '高血压' in (e.get_chronic_diseases())
         has_dm = '糖尿病' in (e.get_chronic_diseases())
 
         for day_offset in range(days, 0, -3):
-            record_date = datetime.now() - timedelta(days=day_offset)
+            # 每条记录加随机时分秒，模拟不同时段的IoT设备上报
+            base_date = datetime.now() - timedelta(days=day_offset)
+            record_date = base_date.replace(
+                hour=random.randint(6, 21),
+                minute=random.randint(0, 59),
+                second=random.randint(0, 59)
+            )
 
             base_sys = 150 if has_hyper else 120
             sys_bp = round(base_sys + random.gauss(0, 10), 1)
@@ -217,11 +222,24 @@ def make_health_records(elderly_list, days=90):
     db.session.add_all(records_all)
     db.session.flush()
 
+
+def make_warnings():
+    """基于健康记录生成预警数据（支持重复运行补录）"""
+    if HealthWarning.query.count() > 0:
+        print('  ✓ 预警数据已存在，跳过')
+        return
+
+    records_all = HealthRecord.query.all()
+    if not records_all:
+        print('  ⚠ 无健康记录，跳过预警生成')
+        return
+
     THRESHOLDS = {
         'systolic_bp': 140, 'diastolic_bp': 90,
         'blood_sugar': 7.0, 'spo2': 95, 'heart_rate_high': 100
     }
-    # ── 每位老人最多生成 4 条预警（避免刷屏）─────────
+
+    warnings_all = []
     warning_counts = {}  # elderly_id → count
 
     for rec in records_all:
@@ -265,6 +283,7 @@ def make_health_records(elderly_list, days=90):
                 warning_counts[rec.elderly_id] = warning_counts.get(rec.elderly_id, 0) + 1
 
     db.session.add_all(warnings_all)
+    print(f'  ✓ 已生成 {len(warnings_all)} 条预警记录')
 
 
 def make_knowledge():
@@ -571,11 +590,15 @@ def init_database():
             # 从数据库重新加载老人列表（用于后续家属绑定等）
             elderly_list = Elderly.query.all()
 
-        # ── 调度系统基础数据 ────────────────────────
+        # ── 调度系统基础数据：始终检查并补录 ─────────────
         print('📋 检查调度系统基础数据...')
         make_service_types()
         make_scheduling_models()
         make_scheduling_tasks()
+
+        # ── 预警数据：始终检查并补录 ───────────────────
+        print('🔔 检查预警数据...')
+        make_warnings()
 
         # ── 家属绑定 ────────────────────────────────
         print('👪 创建家属绑定...')
