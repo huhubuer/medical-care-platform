@@ -3,6 +3,70 @@
 {% block page_title %}智能分析中心（Python数据挖掘）{% endblock %}
 
 {% block content %}
+
+<!-- ══════════════════════════════════════════════════════
+     第1行：4个数据可视化图表（ECharts动态渲染）
+     ══════════════════════════════════════════════════════ -->
+<div class="row g-3 mb-4">
+
+  <!-- 图表1：慢病分布饼图 -->
+  <div class="col-xl-3 col-md-6">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-pie-chart-fill" style="color:#E65100;"></i>
+        <h6>慢病分布</h6>
+      </div>
+      <div class="chart-body">
+        <!-- echarts 需要找一个有宽高的 DOM 容器 -->
+        <div id="chart-disease" class="chart-container" style="height:260px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 图表2：年龄分布柱状图 -->
+  <div class="col-xl-3 col-md-6">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-bar-chart-fill" style="color:#1565C0;"></i>
+        <h6>年龄分布</h6>
+      </div>
+      <div class="chart-body">
+        <div id="chart-age" class="chart-container" style="height:260px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 图表3：健康趋势折线图 -->
+  <div class="col-xl-3 col-md-6">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-graph-up-arrow" style="color:#2E7D32;"></i>
+        <h6>健康趋势（近30天）</h6>
+      </div>
+      <div class="chart-body">
+        <div id="chart-trend" class="chart-container" style="height:260px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 图表4：预警类型分布 -->
+  <div class="col-xl-3 col-md-6">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-exclamation-triangle-fill" style="color:#C62828;"></i>
+        <h6>预警类型分布</h6>
+      </div>
+      <div class="chart-body">
+        <div id="chart-warning" class="chart-container" style="height:260px;"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     第2行：原有 AI 预测 + 聚类分析
+     ══════════════════════════════════════════════════════ -->
 <div class="row g-3 mb-4">
   <!-- 左：慢病风险预测（知识点6：ML模型） -->
   <div class="col-xl-5">
@@ -171,6 +235,98 @@
 
 {% block scripts %}
 <script>
+// ═══════════════════════════════════════════════════════
+// 第1部分：页面顶部 4 个 ECharts 图表渲染
+// 逻辑：每个图表 = fetch(API) → echarts.init(DOM) → setOption(data)
+// ═══════════════════════════════════════════════════════
+
+// ── 图表1：慢病分布饼图 ────────────────────────────────────
+// API 返回格式：[{name:"高血压",value:123}, ...]
+fetch('/api/chart/disease-distribution')
+  .then(r => r.json())
+  .then(data => {
+    const chart = echarts.init(document.getElementById('chart-disease'));
+    chart.setOption({
+      tooltip: { trigger: 'item', formatter: '{b}: {c}人 ({d}%)' },
+      legend:  { bottom: 0, textStyle: { fontSize: 11 } },
+      series: [{
+        type: 'pie', radius: ['38%', '66%'], center: ['50%', '44%'],
+        label: { formatter: '{b}\n{d}%', fontSize: 11 },
+        data: data,
+        itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 }
+      }]
+    });
+    window.addEventListener('resize', () => chart.resize());
+  });
+
+// ── 图表2：年龄分布柱状图 ────────────────────────────────────
+// API 返回格式：{labels:["60-64",...], data:[12,25,...]}
+fetch('/api/chart/age-distribution')
+  .then(r => r.json())
+  .then(res => {
+    const chart = echarts.init(document.getElementById('chart-age'));
+    chart.setOption({
+      tooltip: { trigger: 'axis' },
+      grid: { top: 20, right: 12, bottom: 32, left: 44 },
+      xAxis: { type: 'category', data: res.labels, axisLabel: { fontSize: 10 } },
+      yAxis: { type: 'value', axisLabel: { fontSize: 10 } },
+      series: [{
+        type: 'bar', data: res.data, barWidth: '45%',
+        itemStyle: {
+          borderRadius: [4, 4, 0, 0],
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1,
+                  [{offset:0,color:'#42A5F5'},{offset:1,color:'#1565C0'}])
+        }
+      }]
+    });
+    window.addEventListener('resize', () => chart.resize());
+  });
+
+// ── 图表3：健康趋势折线图 ────────────────────────────────────
+// API 返回格式：{dates:["06-01",...], avg_sys:[122,...], avg_sugar:[7.2,...]}
+fetch('/api/chart/health-trend')
+  .then(r => r.json())
+  .then(res => {
+    const chart = echarts.init(document.getElementById('chart-trend'));
+    chart.setOption({
+      tooltip: { trigger: 'axis' },
+      legend:  { top: 0, right: 0, textStyle: { fontSize: 10 } },
+      grid:    { top: 28, right: 16, bottom: 32, left: 44 },
+      xAxis:   { type: 'category', data: res.dates, axisLabel: { fontSize: 9, rotate: 30 } },
+      yAxis:   { type: 'value', axisLabel: { fontSize: 10 } },
+      series: [
+        { name: '平均收缩压', type: 'line', data: res.avg_sys, smooth: true,
+          lineStyle: { width: 2 }, itemStyle: { color: '#C62828' } },
+        { name: '平均血糖',   type: 'line', data: res.avg_sugar, smooth: true,
+          lineStyle: { width: 2 }, itemStyle: { color: '#E65100' }, yAxisIndex: 0 }
+      ]
+    });
+    window.addEventListener('resize', () => chart.resize());
+  });
+
+// ── 图表4：预警类型分布（环形图）────────────────────────────
+// API 返回格式：[{type:"高血压预警",count:45}, ...]
+fetch('/api/chart/warning-stats')
+  .then(r => r.json())
+  .then(data => {
+    const chart = echarts.init(document.getElementById('chart-warning'));
+    chart.setOption({
+      tooltip: { trigger: 'item', formatter: '{b}: {c}次 ({d}%)' },
+      legend:  { bottom: 0, textStyle: { fontSize: 11 } },
+      series: [{
+        type: 'pie', radius: ['42%', '70%'], center: ['50%', '44%'],
+        label: { show: true, formatter: '{b}\n{c}次', fontSize: 10 },
+        data: data,
+        itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 }
+      }]
+    });
+    window.addEventListener('resize', () => chart.resize());
+  });
+
+// ═══════════════════════════════════════════════════════
+// 第2部分：原有功能（聚类散点图、风险预测、HDFS状态）
+// ═══════════════════════════════════════════════════════
+
 // ── 聚类散点图（异步加载）───────────────────────────────────
 fetch('/api/predict/clustering')
   .then(r => r.json())
