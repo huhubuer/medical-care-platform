@@ -18,7 +18,7 @@
       </div>
       <div class="chart-body">
         <!-- echarts 需要找一个有宽高的 DOM 容器 -->
-        <div id="chart-disease" class="chart-container" style="height:260px;"></div>
+        <div id="chart-disease" class="chart-container" style="height:300px;"></div>
       </div>
     </div>
   </div>
@@ -248,15 +248,23 @@ fetch('/api/chart/disease-distribution')
     const chart = echarts.init(document.getElementById('chart-disease'));
     chart.setOption({
       tooltip: { trigger: 'item', formatter: '{b}: {c}人 ({d}%)' },
-      legend:  { bottom: 0, textStyle: { fontSize: 10 }, width: 200,
-                 formatter: function(name) { return name.length > 4 ? name.slice(0,4)+'…' : name; } },
+      legend:  {
+        orient: 'vertical', right: 0, top: 'center',
+        textStyle: { fontSize: 11, color: '#555' },
+        itemWidth: 12, itemHeight: 12, itemGap: 8,
+        formatter: '{name}'
+      },
       series: [{
-        type: 'pie', radius: ['38%', '66%'], center: ['50%', '44%'],
+        type: 'pie', radius: ['30%', '58%'], center: ['34%', '50%'],
         label: { show: false },
         labelLine: { show: false },
         data: data,
-        itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 }
-      }]
+        itemStyle: { borderRadius: 5, borderColor: '#fff', borderWidth: 2 }
+      }],
+      graphic: data.length === 0 ? [{
+        type: 'text', left: 'center', top: '45%',
+        style: { text: '暂无数据', fill: '#999', fontSize: 13 }
+      }] : []
     });
     window.addEventListener('resize', () => chart.resize());
   });
