@@ -15,6 +15,7 @@
                 {% if not current_category %}bg-primary text-white{% else %}text-dark hover-bg{% endif %}"
          style="font-size:13px;">
         全部文章
+        <span class="badge {% if not current_category %}bg-white text-primary{% else %}bg-light text-secondary{% endif %} float-end" style="font-size:10px;">{{ total_count }}</span>
       </a>
       {% for cat, cnt in categories %}
       <a href="{{ url_for('knowledge.index', category=cat) }}"
@@ -34,13 +35,15 @@
       {% for article in pagination.items %}
       <div class="col-xl-4 col-md-6">
         <div class="chart-card h-100" style="display:flex;flex-direction:column;">
-          <!-- 封面 -->
           <div style="height:110px;background:linear-gradient(135deg,
                {% if article.category == '高血压' %}#1565C0,#42A5F5
                {% elif article.category == '糖尿病' %}#E65100,#FFA726
                {% elif article.category == '心脑血管' %}#C62828,#EF5350
                {% elif article.category == '老年保健' %}#2E7D32,#66BB6A
-               {% elif article.category == '用药指导' %}#4A148C,#AB47BC
+               {% elif article.category == '中医养生' %}#4A148C,#AB47BC
+               {% elif article.category == '营养饮食' %}#E65100,#FFB74D
+               {% elif article.category == '运动健身' %}#00838F,#4DD0E1
+               {% elif article.category == '心理健康' %}#6A1B9A,#BA68C8
                {% else %}#37474F,#78909C{% endif %});
                display:flex;align-items:center;justify-content:center;color:#fff;">
             <div style="text-align:center;">
@@ -48,7 +51,10 @@
                 {% elif article.category == '糖尿病' %}droplet-fill
                 {% elif article.category == '心脑血管' %}activity
                 {% elif article.category == '老年保健' %}person-heart
-                {% elif article.category == '用药指导' %}capsule-pill
+                {% elif article.category == '中医养生' %}flower1
+                {% elif article.category == '营养饮食' %}egg-fried
+                {% elif article.category == '运动健身' %}bicycle
+                {% elif article.category == '心理健康' %}emoji-smile
                 {% else %}journal-medical{% endif %}" style="font-size:30px;"></i>
               <div style="font-size:12px;margin-top:4px;opacity:.9;">{{ article.category }}</div>
             </div>
@@ -135,7 +141,7 @@
 
 {% block scripts %}
 <script>
-// 文章阅读弹窗（前端模拟，实际可加 /api/knowledge/<id> 接口）
+// ── 文章数据 ──
 const articles = {
   {% for a in pagination.items %}
   {{ a.id }}: {

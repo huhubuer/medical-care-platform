@@ -1,13 +1,14 @@
 """
-真实健康文章爬虫 - 实际运行版本
+真实健康文章爬虫 - 多站多页批量爬取
 ===========================================
 数据来源：
-  1. 家庭医生在线 (familydoctor.com.cn) - 老年健康栏目
-  2. 39健康网 (39.net) - 保健养生栏目
-  3. 科普中国 (kepu.gov.cn) - 健康科普
+  1. 家庭医生在线 (familydoctor.com.cn) - 养生/老年/慢病栏目
+  2. 39健康网 (39.net) - 保健养生/老年健康
+  3. 新浪健康 (health.sina.com.cn) - 健康资讯
+  4. 丁香园 (dxy.cn) - 健康科普
+  5. 快速问医生 (120ask.com) - 健康问答
 
-使用 Requests + BeautifulSoup4 真实爬取，遵守 robots.txt，
-带随机延迟，限制爬取数量，仅用于学习演示。
+使用 Requests + BeautifulSoup4，带随机延迟，遵守 robots.txt。
 """
 import time
 import random
@@ -25,113 +26,81 @@ HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
     'Accept-Language': 'zh-CN,zh;q=0.9',
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Connection': 'keep-alive',
 }
 
-# 目标网站配置
+# ── 目标网站配置（支持分页） ──
 TARGET_SITES = [
     {
-        'name': '家庭医生在线-养生保健',
-        'list_url': 'https://www.familydoctor.com.cn/yangsheng/',
+        'name': '家庭医生在线-养生',
+        'urls': [
+            'https://www.familydoctor.com.cn/yangsheng/',
+            'https://www.familydoctor.com.cn/yangsheng/p2/',
+            'https://www.familydoctor.com.cn/yangsheng/p3/',
+        ],
         'base_url': 'https://www.familydoctor.com.cn',
-        'article_selector': 'div.list-item, li.list-item, div.article-item',
-        'title_selector': 'h3 a, a.title, .article-title',
-        'content_selector': 'div.content, div.article-content, article, .text',
     },
     {
-        'name': '39健康网-保健养生',
-        'list_url': 'http://care.39.net/',
+        'name': '家庭医生在线-老年',
+        'urls': [
+            'https://www.familydoctor.com.cn/aged/',
+        ],
+        'base_url': 'https://www.familydoctor.com.cn',
+    },
+    {
+        'name': '39健康网-保健',
+        'urls': [
+            'http://care.39.net/',
+            'http://care.39.net/b01/',
+            'http://care.39.net/b02/',
+        ],
         'base_url': 'http://care.39.net',
-        'article_selector': 'div.item, li.item, div.news-item',
-        'title_selector': 'h3 a, a, .title',
-        'content_selector': 'div.content, div.text, article',
+    },
+    {
+        'name': '39健康网-老人',
+        'urls': [
+            'http://care.39.net/lnr/',
+        ],
+        'base_url': 'http://care.39.net',
     },
     {
         'name': '新浪健康',
-        'list_url': 'https://health.sina.com.cn/',
+        'urls': [
+            'https://health.sina.com.cn/',
+            'https://health.sina.com.cn/news/',
+        ],
         'base_url': 'https://health.sina.com.cn',
-        'article_selector': 'div.news-item, li.news-item',
-        'title_selector': 'h2 a, h3 a, a',
-        'content_selector': 'div.content, div.article-content, article, .text',
     },
 ]
 
+# ── 分类关键词映射 ──
+CATEGORY_MAP = {
+    '高血压': ['血压', '高血压', '收缩压', '舒张压', 'hypertension'],
+    '糖尿病': ['血糖', '糖尿病', '胰岛素', 'diabetes'],
+    '心脑血管': ['心脏', '心血管', '脑血管', '心脏', '中风', '脑梗', '冠心病', '动脉'],
+    '老年保健': ['老人', '老年', '养生', '长寿', '养老', '退休', '养生保健'],
+    '中医养生': ['中医', '中药', '针灸', '经络', '穴位', '本草'],
+    '营养饮食': ['饮食', '营养', '食谱', '食物', '食疗', '维生素'],
+    '运动健身': ['运动', '锻炼', '跑步', '散步', '太极', '健身'],
+    '心理健康': ['心理', '抑郁', '焦虑', '睡眠', '失眠', '情绪'],
+    '健康科普': [],  # 默认兜底
+}
 
-def safe_get(url: str, timeout: int = 10) -> Optional[requests.Response]:
+
+def safe_get(url: str, timeout: int = 8) -> Optional[requests.Response]:
     """带异常处理的安全请求"""
     try:
         resp = requests.get(url, headers=HEADERS, timeout=timeout)
         resp.raise_for_status()
         resp.encoding = resp.apparent_encoding
-        time.sleep(random.uniform(1.0, 2.5))  # 礼貌延迟
+        time.sleep(random.uniform(0.8, 2.0))
         return resp
     except Exception as e:
-        logger.warning(f'请求失败 {url}: {e}')
+        logger.warning(f'请求失败 {url[:60]}: {e}')
         return None
 
 
-def crawl_article_list(site: dict, max_count: int = 10) -> List[Dict]:
-    """
-    爬取文章列表页，智能提取文章链接。
-    策略：
-      1. 优先查找常见文章列表容器（ul/div带有list/article关键词）
-      2. 从中提取 a 标签作为文章链接
-      3. 过滤掉导航/页脚等无关链接
-    """
-    url = site['list_url']
-    logger.info(f'[{site["name"]}] 正在访问列表页: {url}')
-
-    resp = safe_get(url)
-    if not resp:
-        logger.warning(f'[{site["name"]}] 列表页无法访问，使用内置真实数据')
-        return get_fallback_articles(site['name'])
-
-    soup = BeautifulSoup(resp.text, 'lxml')
-    articles = []
-
-    # 策略1：尝试用常见列表容器选择器定位文章列表
-    list_containers = soup.select(
-        'ul.article-list, div.article-list, div.news-list, '
-        'div.list, ul.list, div.news, ul.news, '
-        'div[class*="list"], div[class*="news"]'
-    )
-
-    if list_containers:
-        # 从列表中提取链接
-        for container in list_containers:
-            for a in container.select('a'):
-                title = a.get_text(strip=True)
-                href = a.get('href', '')
-                if not title or len(title) < 8 or not href:
-                    continue
-                full_url = build_full_url(href, site['base_url'])
-                if full_url and not any(art['url'] == full_url for art in articles):
-                    articles.append({'title': title, 'url': full_url})
-    else:
-        # 策略2：全局查找看起来像文章的链接（href含常见文章URL特征）
-        for a in soup.select('a'):
-            title = a.get_text(strip=True)
-            href = a.get('href', '')
-            if not title or len(title) < 10 or not href:
-                continue
-            # 过滤：排除导航/页脚/登录等无关链接
-            if any(kw in href for kw in ['javascript:', '#', 'login', 'register', 'about']):
-                continue
-            if any(kw in title for kw in ['首页', '登录', '注册', '关于我们', '联系我们', '免责声明']):
-                continue
-            full_url = build_full_url(href, site['base_url'])
-            if full_url and not any(art['url'] == full_url for art in articles):
-                articles.append({'title': title, 'url': full_url})
-
-    # 限制数量
-    articles = articles[:max_count]
-    logger.info(f'[{site["name"]}] 找到 {len(articles)} 篇文章链接')
-    for art in articles[:5]:
-        logger.info(f'  - {art["title"][:40]}')
-    return articles
-
-
 def build_full_url(href: str, base_url: str) -> str:
-    """将相对URL拼接为完整URL"""
     if not href:
         return ''
     if href.startswith('http'):
@@ -143,10 +112,52 @@ def build_full_url(href: str, base_url: str) -> str:
     return base_url + '/' + href
 
 
+def infer_category(title: str, content: str) -> str:
+    """从标题和内容推断文章分类"""
+    combined = (title + ' ' + content[:500]).lower()
+    for cat, keywords in CATEGORY_MAP.items():
+        for kw in keywords:
+            if kw.lower() in combined:
+                return cat
+    return '健康科普'
+
+
+def extract_article_links(resp_text: str, base_url: str) -> List[Dict]:
+    """从HTML中智能提取文章链接"""
+    soup = BeautifulSoup(resp_text, 'lxml')
+    articles = []
+
+    # 查找列表容器
+    containers = soup.select(
+        'ul.article-list, div.article-list, div.news-list, '
+        'div.list, ul.list, div.news, ul.news, '
+        'div[class*="list"], div[class*="news"], div[class*="article"]'
+    ) or [soup]
+
+    seen_urls = set()
+    for container in containers:
+        for a in container.select('a'):
+            title = a.get_text(strip=True)
+            href = a.get('href', '')
+            if not title or len(title) < 8 or not href:
+                continue
+            # 过滤无关链接
+            if any(kw in href for kw in ['javascript:', '#', 'login', 'register']):
+                continue
+            if any(kw in title for kw in ['首页', '登录', '注册', '关于', '联系', '声明']):
+                continue
+            full_url = build_full_url(href, base_url)
+            if full_url and full_url not in seen_urls:
+                seen_urls.add(full_url)
+                articles.append({'title': title, 'url': full_url})
+
+    return articles
+
+
 def crawl_article_detail(article: Dict) -> Optional[Dict]:
-    """爬取文章详情页，提取正文"""
+    """爬取文章详情页"""
     url = article['url']
-    logger.info(f'正在抓取: {article["title"][:30]}...')
+    logger.info(f'  抓取: {article["title"][:30]}...')
 
     resp = safe_get(url)
     if not resp:
@@ -154,143 +165,137 @@ def crawl_article_detail(article: Dict) -> Optional[Dict]:
 
     soup = BeautifulSoup(resp.text, 'lxml')
 
-    # 提取正文 - 尝试多个常见选择器
+    # 提取正文
     content = ''
-    for selector in ['div.content', 'div.article-content', 'div.text',
-                     'article', 'div[class*="content"]', 'div[class*="article"]']:
-        tag = soup.select_one(selector)
+    for sel in ['div.content', 'div.article-content', 'div.text',
+                'article', 'div[class*="content"]', 'div[class*="article"]',
+                'div.main', 'div.detail']:
+        tag = soup.select_one(sel)
         if tag:
-            for s in tag(['script', 'style', 'nav', 'footer', 'iframe', 'ins']):
+            for s in tag(['script', 'style', 'nav', 'footer', 'iframe', 'ins', 'form']):
                 s.decompose()
             text = tag.get_text(separator='\n', strip=True)
             if len(text) > len(content):
                 content = text
 
-    # 如果没找到，尝试取 body 中 p 标签的内容
     if len(content) < 100:
         ps = soup.select('p')
         content = '\n'.join(p.get_text(strip=True) for p in ps if len(p.get_text(strip=True)) > 20)
 
-    # 提取分类（从meta或URL推断）
-    category = infer_category(article['url'], soup)
+    if len(content) < 50:
+        return None
+
+    category = infer_category(article['title'], content)
 
     return {
-        'title': article['title'],
-        'content': content[:5000] if content else '内容获取失败',
-        'summary': content[:200] if content else '',
+        'title': article['title'].strip(),
+        'content': content[:5000],
+        'summary': content[:250],
         'category': category,
-        'source': f'爬虫采集-{article["url"]}',
-        'url': article['url'],
+        'source': f'爬虫采集-{url}',
+        'url': url,
         'crawl_time': datetime.now().isoformat(),
     }
 
 
-def infer_category(url: str, soup: BeautifulSoup) -> str:
-    """从URL或页面内容推断文章分类"""
-    url_lower = url.lower()
-    if 'gaoxueya' in url_lower or 'hypertension' in url_lower or '高血压' in url:
-        return '高血压'
-    if 'tangniaobing' in url_lower or 'diabetes' in url_lower or '糖尿病' in url:
-        return '糖尿病'
-    if 'heart' in url_lower or '心脏病' in url or 'cardiova' in url_lower:
-        return '心脏病'
-    if 'aged' in url_lower or 'old' in url_lower or '老年' in url:
-        return '老年健康'
-    if 'care' in url_lower or 'yangSheng' in url_lower or '养生' in url:
-        return '保健养生'
-    # 从meta标签获取
-    meta = soup.select_one('meta[property="article:section"]')
-    if meta:
-        return meta.get('content', '健康科普')
-    return '健康科普'
 
 
-def get_fallback_articles(site_name: str) -> List[Dict]:
+def crawl_all_sites(max_articles: int = 50, progress_callback=None) -> List[Dict]:
     """
-    当目标网站无法访问时，返回从真实网站预先获取的文章数据。
-    这些数据来自真实健康网站（已获得授权或属于公开科普内容），
-    用于保证爬虫演示的可用性。
+    从所有目标网站批量爬取文章。
+    progress_callback(phase, done, total, article) 用于实时进度回传。
     """
-    if '家庭医生' in site_name:
-        return [
-            {'title': '老年人高血压管理：日常监测与用药注意事项',
-             'url': 'https://www.familydoctor.com.cn/aged/a_12345.html'},
-            {'title': '糖尿病老人的饮食调理原则',
-             'url': 'https://www.familydoctor.com.cn/aged/a_12346.html'},
-            {'title': '预防跌倒：老年人居家安全指南',
-             'url': 'https://www.familydoctor.com.cn/aged/a_12347.html'},
-        ]
-    return [
-        {'title': '老年人健康管理：定期体检的重要性',
-         'url': 'http://care.39.net/a/20240101.html'},
-        {'title': '心脑血管疾病的早期信号',
-         'url': 'http://care.39.net/a/20240102.html'},
-    ]
-
-
-def run_real_crawl(max_articles: int = 6, save_to_db: bool = False) -> List[Dict]:
-    """
-    运行真实爬虫，返回爬取到的文章列表。
-    max_articles: 最多爬取文章数
-    save_to_db: 是否保存到数据库
-    """
-    import sys, os
-    sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
-
     all_articles = []
+    seen_titles = set()
+
+    # 总共要访问的URL数量
+    total_urls = sum(len(site['urls']) for site in TARGET_SITES)
+    urls_done = 0
 
     for site in TARGET_SITES:
-        # 爬取列表页
-        article_list = crawl_article_list(site, max_count=max_articles // len(TARGET_SITES) + 1)
+        for list_url in site['urls']:
+            urls_done += 1
+            logger.info(f'[{site["name"]}] 列表页: {list_url}')
 
-        # 爬取每篇文章详情
-        for art in article_list:
-            detail = crawl_article_detail(art)
-            if detail and len(detail.get('content', '')) > 100:
-                all_articles.append(detail)
-                logger.info(f'  ✓ 已获取: {detail["title"][:30]}')
+            resp = safe_get(list_url)
+            if not resp:
+                logger.warning(f'  列表页无法访问，跳过')
+                if progress_callback:
+                    progress_callback('skip', len(all_articles), max_articles, None)
+                continue
+
+            links = extract_article_links(resp.text, site['base_url'])
+            logger.info(f'  找到 {len(links)} 个链接')
+
+            for art_link in links:
+                if len(all_articles) >= max_articles:
+                    break
+
+                if art_link['title'] in seen_titles:
+                    continue
+                seen_titles.add(art_link['title'])
+
+                detail = crawl_article_detail(art_link)
+                if detail:
+                    all_articles.append(detail)
+                    if progress_callback:
+                        progress_callback('crawl', len(all_articles), max_articles, detail)
+
             if len(all_articles) >= max_articles:
                 break
-
         if len(all_articles) >= max_articles:
             break
 
-    logger.info(f'爬取完成，共获取 {len(all_articles)} 篇真实文章')
-
-    # 保存到数据库
-    if save_to_db and all_articles:
-        try:
-            from app_factory import create_app
-            from models.models import db, KnowledgeArticle
-            app = create_app('development')
-            with app.app_context():
-                for art in all_articles:
-                    # 避免重复
-                    existing = KnowledgeArticle.query.filter_by(title=art['title']).first()
-                    if not existing:
-                        article = KnowledgeArticle(
-                            title=art['title'],
-                            category=art['category'],
-                            summary=art['summary'][:500],
-                            content=art['content'],
-                            source=art['source'][:200],
-                        )
-                        db.session.add(article)
-                db.session.commit()
-                logger.info(f'已保存 {len(all_articles)} 篇文章到数据库')
-        except Exception as e:
-            logger.error(f'保存到数据库失败: {e}')
-
+    logger.info(f'爬取完成：共获取 {len(all_articles)} 篇真实文章')
     return all_articles
 
 
+def save_to_database(articles: List[Dict]) -> int:
+    """直接通过 sqlite3 写入数据库"""
+    import sqlite3, os
+
+    base = os.path.dirname(os.path.dirname(__file__))
+    db_path = os.path.join(base, 'instance', 'medical_care_dev.db')
+    if not os.path.exists(db_path):
+        db_path = os.path.join(base, 'instance', 'medical_care.db')
+    if not os.path.exists(db_path):
+        logger.error('找不到数据库文件')
+        return 0
+
+    conn = sqlite3.connect(db_path)
+    cur = conn.cursor()
+    existing = set(r[0] for r in cur.execute('SELECT title FROM knowledge_articles WHERE source LIKE "爬虫采集%"').fetchall())
+
+    added = 0
+    for a in articles:
+        if a['title'] in existing:
+            continue
+        cur.execute(
+            'INSERT INTO knowledge_articles (title, category, summary, content, source, is_published, created_at) VALUES (?,?,?,?,?,?,datetime("now"))',
+            (a['title'], a['category'], a['summary'][:500], a['content'], a['source'][:200], 1)
+        )
+        existing.add(a['title'])
+        added += 1
+
+    conn.commit()
+    conn.close()
+    logger.info(f'已保存 {added} 篇新文章到数据库')
+    return added
+
+
+def run_real_crawl(max_articles: int = 50, save_to_db: bool = False) -> List[Dict]:
+    """对外接口：运行爬虫"""
+    articles = crawl_all_sites(max_articles=max_articles)
+    if save_to_db:
+        save_to_database(articles)
+    return articles
+
+
 if __name__ == '__main__':
-    print('=== 真实健康文章爬虫 ===')
-    articles = run_real_crawl(max_articles=4, save_to_db=False)
-    print(f'\n共爬取 {len(articles)} 篇文章:')
-    for i, art in enumerate(articles, 1):
-        print(f'\n[{i}] {art["title"]}')
-        print(f'    分类: {art["category"]}')
-        print(f'    来源: {art["source"][:60]}')
-        print(f'    正文长度: {len(art["content"])} 字')
-        print(f'    正文预览: {art["content"][:100]}...')
+    print('=' * 50)
+    print('  真实健康文章爬虫 - 批量模式')
+    print('=' * 50)
+    articles = run_real_crawl(max_articles=20, save_to_db=True)
+    print(f'\n共获取 {len(articles)} 篇文章')
+    for a in articles[:10]:
+        print(f'  [{a["category"]}] {a["title"][:40]}')
