@@ -221,30 +221,48 @@ def make_health_records(elderly_list, days=90):
         'systolic_bp': 140, 'diastolic_bp': 90,
         'blood_sugar': 7.0, 'spo2': 95, 'heart_rate_high': 100
     }
+    # ── 每位老人最多生成 4 条预警（避免刷屏）─────────
+    warning_counts = {}  # elderly_id → count
+
     for rec in records_all:
+        if warning_counts.get(rec.elderly_id, 0) >= 4:
+            continue
+        warn_time = rec.record_date + timedelta(
+            hours=random.randint(7, 19),
+            minutes=random.randint(0, 59)
+        )
+
         if rec.systolic_bp and rec.systolic_bp >= THRESHOLDS['systolic_bp']:
             sev = 'critical' if rec.systolic_bp >= 160 else 'medium'
             warnings_all.append(HealthWarning(
                 elderly_id=rec.elderly_id, record_id=rec.id,
                 warning_type='high_bp', severity=sev,
                 message=f'收缩压 {rec.systolic_bp} mmHg，超过正常范围，请及时关注！',
-                is_resolved=random.random() > 0.4
+                is_resolved=random.random() > 0.4,
+                created_at=warn_time,
             ))
+            warning_counts[rec.elderly_id] = warning_counts.get(rec.elderly_id, 0) + 1
         if rec.blood_sugar and rec.blood_sugar >= THRESHOLDS['blood_sugar']:
-            warnings_all.append(HealthWarning(
-                elderly_id=rec.elderly_id, record_id=rec.id,
-                warning_type='high_sugar', severity='medium',
-                message=f'空腹血糖 {rec.blood_sugar} mmol/L，偏高，建议复查饮食。',
-                is_resolved=random.random() > 0.5
-            ))
+            if warning_counts.get(rec.elderly_id, 0) < 4:
+                warnings_all.append(HealthWarning(
+                    elderly_id=rec.elderly_id, record_id=rec.id,
+                    warning_type='high_sugar', severity='medium',
+                    message=f'空腹血糖 {rec.blood_sugar} mmol/L，偏高，建议复查饮食。',
+                    is_resolved=random.random() > 0.5,
+                    created_at=warn_time + timedelta(minutes=random.randint(15, 60)),
+                ))
+                warning_counts[rec.elderly_id] = warning_counts.get(rec.elderly_id, 0) + 1
         if rec.spo2 and rec.spo2 < THRESHOLDS['spo2']:
-            sev = 'critical' if rec.spo2 < 90 else 'high'
-            warnings_all.append(HealthWarning(
-                elderly_id=rec.elderly_id, record_id=rec.id,
-                warning_type='low_spo2', severity=sev,
-                message=f'血氧饱和度 {rec.spo2}%，低于安全阈值，请立即处置！',
-                is_resolved=random.random() > 0.3
-            ))
+            if warning_counts.get(rec.elderly_id, 0) < 4:
+                sev = 'critical' if rec.spo2 < 90 else 'high'
+                warnings_all.append(HealthWarning(
+                    elderly_id=rec.elderly_id, record_id=rec.id,
+                    warning_type='low_spo2', severity=sev,
+                    message=f'血氧饱和度 {rec.spo2}%，低于安全阈值，请立即处置！',
+                    is_resolved=random.random() > 0.3,
+                    created_at=warn_time + timedelta(minutes=random.randint(10, 45)),
+                ))
+                warning_counts[rec.elderly_id] = warning_counts.get(rec.elderly_id, 0) + 1
 
     db.session.add_all(warnings_all)
 
@@ -457,7 +475,8 @@ def make_scheduling_tasks():
             operator_id=admin.id if admin else None,
             operator_name=admin.name if admin else '系统管理员',
             action='创建',
-            note=f'创建{st.name}工单，对象：{e.name}'
+            note=f'创建{st.name}工单，对象：{e.name}',
+            created_at=created_at,
         )
         db.session.add(log1)
         log_count += 1
@@ -468,7 +487,8 @@ def make_scheduling_tasks():
                 operator_id=admin.id if admin else None,
                 operator_name=admin.name if admin else '调度员',
                 action='派单',
-                note=f'派单至【{prov.name}】，综合得分={task.final_score}'
+                note=f'派单至【{prov.name}】，综合得分={task.final_score}',
+                created_at=task.assigned_at,
             )
             db.session.add(log2)
             log_count += 1
@@ -479,7 +499,8 @@ def make_scheduling_tasks():
                 operator_id=admin.id if admin else None,
                 operator_name=admin.name if admin else '调度员',
                 action='取消',
-                note='用户临时取消预约'
+                note='用户临时取消预约',
+                created_at=task.assigned_at + timedelta(minutes=random.randint(5, 20)),
             )
             db.session.add(log_c)
             log_count += 1
@@ -489,7 +510,8 @@ def make_scheduling_tasks():
                 operator_id=admin.id if admin else None,
                 operator_name=prov.name if prov else '服务员',
                 action='开始服务',
-                note='服务人员已到达，开始服务'
+                note='服务人员已到达，开始服务',
+                created_at=task.started_at,
             )
             db.session.add(log3)
             log_count += 1
@@ -500,7 +522,8 @@ def make_scheduling_tasks():
                 operator_id=admin.id if admin else None,
                 operator_name=prov.name if prov else '服务员',
                 action='完成',
-                note=f'{st.name}服务已完成，老人满意'
+                note=f'{st.name}服务已完成，老人满意',
+                created_at=task.completed_at,
             )
             db.session.add(log4)
             log_count += 1
