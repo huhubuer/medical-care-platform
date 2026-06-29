@@ -165,15 +165,32 @@ def crawl_article_detail(article: Dict) -> Optional[Dict]:
 
     soup = BeautifulSoup(resp.text, 'lxml')
 
-    # 提取正文
+    # ── 先删除页面上的非正文模块 ──
+    for s in soup(['script', 'style', 'nav', 'footer', 'iframe', 'ins', 'form', 'noscript']):
+        s.decompose()
+    # 删除常见非正文区域
+    junk_selectors = [
+        'div.recommend', 'div.related', 'div.relevant', 'div.sidebar',
+        'div[class*="recommend"]', 'div[class*="related"]', 'div[class*="relevant"]',
+        'div[class*="sidebar"]', 'div[class*="hot"]', 'div[class*="guess"]',
+        'aside', 'div.ad', 'div[class*="ad"]', 'div[class*="banner"]',
+        'div[class*="promote"]', 'div[class*="tuijian"]', 'div[class*="guanggao"]',
+        'ul.recommend', 'ul.related', 'ul[class*="recommend"]', 'ul[class*="related"]',
+        'div.tags', 'div.share', 'div[class*="tags"]', 'div[class*="share"]',
+        'div.copyright', 'div[class*="copyright"]', 'div[class*="declaration"]',
+        'span.readall', 'a.readall',
+    ]
+    for sel in junk_selectors:
+        for tag in soup.select(sel):
+            tag.decompose()
+
+    # ── 提取正文 ──
     content = ''
     for sel in ['div.content', 'div.article-content', 'div.text',
                 'article', 'div[class*="content"]', 'div[class*="article"]',
                 'div.main', 'div.detail']:
         tag = soup.select_one(sel)
         if tag:
-            for s in tag(['script', 'style', 'nav', 'footer', 'iframe', 'ins', 'form']):
-                s.decompose()
             text = tag.get_text(separator='\n', strip=True)
             if len(text) > len(content):
                 content = text
@@ -181,6 +198,46 @@ def crawl_article_detail(article: Dict) -> Optional[Dict]:
     if len(content) < 100:
         ps = soup.select('p')
         content = '\n'.join(p.get_text(strip=True) for p in ps if len(p.get_text(strip=True)) > 20)
+
+    # ── 清洗正文：过滤残留的非文章行 ──
+    junk_markers = [
+        '相关文章', '相关推荐', '推荐阅读', '猜你喜欢', '精彩推荐',
+        '热门文章', '热门推荐', '最新文章', '为您推荐', '大家在看',
+        '延伸阅读', '你可能喜欢', '更多推荐', '广告', '推广',
+        '医院推荐', '医生推荐', '专家推荐', '在线咨询', '在线问诊',
+        '预约挂号', '咨询电话', '免费咨询', '立即咨询',
+        '上一篇：', '下一篇：', '下一篇', '上一篇',
+        '相关新闻', '热点新闻', '今日热文',
+        '声明：', '免责声明', '版权声明',
+        'Copyright', '版权所有',
+        '分享到', '转发', '收藏',
+        '阅读全文', '展开全文',
+        '参考资料', '参考文献',
+        '【推荐】', '（推荐）',
+        '相关问答', '相关专题',
+    ]
+    lines = content.split('\n')
+    cleaned_lines = []
+    skip_rest = False
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        # 遇到"参考资料/参考文献"后保留，其余标记触发截断
+        if any(m in stripped for m in ['参考资料', '参考文献']):
+            cleaned_lines.append(stripped)
+            continue
+        if any(m in stripped for m in junk_markers):
+            continue
+        # 跳过纯链接/纯数字行
+        if stripped.startswith('http') or stripped.startswith('www.'):
+            continue
+        # 跳过太短的（可能是UI文案）
+        if len(stripped) <= 3 and not any(c in stripped for c in '，。！？'):
+            continue
+        cleaned_lines.append(stripped)
+
+    content = '\n'.join(cleaned_lines)
 
     if len(content) < 50:
         return None
