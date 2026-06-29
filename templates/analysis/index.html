@@ -162,75 +162,7 @@
   </div>
 </div>
 
-<!-- 数据分析知识点说明 -->
-<div class="row g-3">
-  <div class="col-xl-4">
-    <div class="chart-card p-4">
-      <div class="d-flex align-items-center gap-2 mb-3">
-        <div style="width:36px;height:36px;background:#E3F2FD;border-radius:8px;
-                    display:flex;align-items:center;justify-content:center;">
-          <i class="bi bi-table" style="color:#1565C0;"></i>
-        </div>
-        <div>
-          <div style="font-weight:700;color:#1a237e;font-size:14px;">知识点4：Pandas数据处理</div>
-        </div>
-      </div>
-      <div style="font-size:12px;color:#555;line-height:2;">
-        <div>✅ DataFrame 数据结构与操作</div>
-        <div>✅ 缺失值/异常值清洗</div>
-        <div>✅ groupby 分组聚合统计</div>
-        <div>✅ 时间序列 resample 分析</div>
-        <div>✅ merge/join 多表关联</div>
-        <div>✅ 描述性统计与相关性分析</div>
-        <div>✅ 导出 Excel 分析报告</div>
-      </div>
-      <a href="#" class="btn btn-sm btn-outline-primary mt-2" style="font-size:11px;"
-         onclick="runPandasDemo()">运行 Pandas 演示</a>
-    </div>
-  </div>
-  <div class="col-xl-4">
-    <div class="chart-card p-4">
-      <div class="d-flex align-items-center gap-2 mb-3">
-        <div style="width:36px;height:36px;background:#F3E5F5;border-radius:8px;
-                    display:flex;align-items:center;justify-content:center;">
-          <i class="bi bi-lightning-charge-fill" style="color:#6A1B9A;"></i>
-        </div>
-        <div>
-          <div style="font-weight:700;color:#1a237e;font-size:14px;">知识点9：Spark计算</div>
-        </div>
-      </div>
-      <div style="font-size:12px;color:#555;line-height:2;">
-        <div>✅ SparkContext & SparkSession</div>
-        <div>✅ RDD：map/filter/groupBy/reduce</div>
-        <div>✅ DataFrame：filter/groupBy/agg</div>
-        <div>✅ Spark MLlib KMeans聚类</div>
-        <div>✅ 分布式数据清洗与聚合</div>
-        <div>✅ 结果写回HDFS/CSV</div>
-        <div class="text-muted">⚙ 需要Java环境 + PySpark</div>
-      </div>
-      <code style="font-size:10px;background:#f5f5f5;display:block;
-                   padding:6px 10px;border-radius:6px;margin-top:8px;">
-        spark-submit spark_jobs/health_analysis.py
-      </code>
-    </div>
-  </div>
-  <div class="col-xl-4">
-    <div class="chart-card p-4">
-      <div class="d-flex align-items-center gap-2 mb-3">
-        <div style="width:36px;height:36px;background:#E8F5E9;border-radius:8px;
-                    display:flex;align-items:center;justify-content:center;">
-          <i class="bi bi-hdd-stack-fill" style="color:#2E7D32;"></i>
-        </div>
-        <div>
-          <div style="font-weight:700;color:#1a237e;font-size:14px;">知识点8：HDFS存储</div>
-        </div>
-      </div>
-      <div id="hdfs-status" style="font-size:12px;color:#555;line-height:1.9;">
-        加载中...
-      </div>
-    </div>
-  </div>
-</div>
+
 {% endblock %}
 
 {% block scripts %}
@@ -460,23 +392,6 @@ document.getElementById('btn-predict').addEventListener('click', function() {
   });
 });
 
-// ── HDFS状态 ────────────────────────────────────────────
-fetch('/api/hdfs/status')
-  .then(r => r.json())
-  .then(data => {
-    const el = document.getElementById('hdfs-status');
-    el.innerHTML = `
-      <div class="d-flex justify-content-between"><span>集群节点</span><strong>${data.cluster.live_nodes}/${data.cluster.total_nodes} 在线</strong></div>
-      <div class="d-flex justify-content-between"><span>存储用量</span><strong>${data.storage.usage_percent}%</strong></div>
-      <div class="d-flex justify-content-between"><span>已用空间</span><strong>${data.storage.used_capacity_gb} GB</strong></div>
-      <div class="d-flex justify-content-between"><span>剩余空间</span><strong>${data.storage.remaining_capacity_gb} GB</strong></div>
-      <div class="mt-2 pt-2 border-top">
-        ${Object.entries(data.paths).map(([p,v]) => `<div style="font-size:10px;color:#666;"><code>${p.split('/').pop()}</code>: ${v}</div>`).join('')}
-      </div>`;
-  });
 
-function runPandasDemo() {
-  showToast('请在PyCharm中运行 python data_processing/health_processor.py', 'info');
-}
 </script>
 {% endblock %}

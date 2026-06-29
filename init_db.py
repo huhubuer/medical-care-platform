@@ -210,7 +210,12 @@ def make_health_records(elderly_list, days=90):
             rec = HealthRecord(
                 elderly_id=e.id,
                 record_date=record_date,
-                source=random.choice(['device', 'device', 'device', 'manual']),
+                source=random.choice([
+                    'device', 'device', 'device', 'device', 'device',
+                    'manual', 'manual',
+                    'hospital',
+                    'wechat',
+                ]),
                 systolic_bp=sys_bp,
                 diastolic_bp=dias_bp,
                 heart_rate=hr,

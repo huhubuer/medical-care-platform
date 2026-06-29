@@ -1,127 +1,296 @@
 {% extends "base.html" %}
-{% block title %}HDFS存储状态 - 智慧医养平台{% endblock %}
-{% block page_title %}HDFS 分布式文件存储状态{% endblock %}
+{% block title %}数据库存储统计 - 智慧医养平台{% endblock %}
+{% block page_title %}数据库存储统计{% endblock %}
 
 {% block content %}
-<div class="row g-3 mb-4">
-  <!-- HDFS 连接状态卡片 -->
-  <div class="col-xl-4">
-    <div class="chart-card">
-      <div class="chart-header">
-        <i class="bi bi-hdd-stack-fill" style="color:#2E7D32;"></i>
-        <h6>集群连接状态</h6>
-      </div>
-      <div class="p-4">
-        <div class="d-flex align-items-center gap-3 mb-3">
-          <div style="width:56px;height:56px;border-radius:50%;
-                      background:{% if status.connected %}#E8F5E9{% else %}#FFF3E0{% endif %};
-                      display:flex;align-items:center;justify-content:center;">
-            <i class="bi bi-{% if status.connected %}check-circle-fill text-success{% else %}exclamation-circle-fill text-warning{% endif %}"
-               style="font-size:28px;"></i>
-          </div>
-          <div>
-            <div style="font-size:18px;font-weight:700;color:#1a237e;">
-              {% if status.connected %}HDFS 已连接{% else %}HDFS 未连接（模拟模式）{% endif %}
-            </div>
-            <div style="font-size:12px;color:#666;">NameNode: {{ status.cluster.namenode }}</div>
-          </div>
-        </div>
-        <div class="text-muted" style="font-size:12px;line-height:1.8;">
-          {% if status.connected %}
-          ✅ 已连接到 Linux VM (192.168.31.100) 上的 HDFS
-          {% else %}
-          ⚠️ VM 上的 HDFS 服务未响应，当前显示模拟数据。<br>
-          <small>请在 VM 终端执行 <code>jps</code> 确认 NameNode 正在运行</small>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-  </div>
 
-  <!-- 集群节点 -->
-  <div class="col-xl-4">
+{# ── 顶部4个统计卡片 ───────────────────────────────── #}
+<div class="row g-3 mb-4">
+
+  <div class="col-xl-3 col-sm-6">
     <div class="stat-card">
       <div class="icon-box" style="background:#E3F2FD;">
-        <i class="bi bi-server" style="color:#1565C0;"></i>
+        <i class="bi bi-people-fill" style="color:#1565C0;"></i>
       </div>
       <div>
-        <div class="stat-value" style="color:#1565C0;">
-          {{ status.cluster.live_nodes }}/{{ status.cluster.total_nodes }}
-        </div>
-        <div class="stat-label">在线节点 / 总节点</div>
-        <div class="stat-trend text-muted">Hadoop 集群节点数</div>
+        <div class="stat-value" style="color:#1565C0;">{{ stats.elderly_count }}</div>
+        <div class="stat-label">老人档案</div>
+        <div class="stat-trend text-muted">已建档人数</div>
       </div>
     </div>
   </div>
 
-  <!-- 存储用量 -->
-  <div class="col-xl-4">
+  <div class="col-xl-3 col-sm-6">
     <div class="stat-card">
-      <div class="icon-box" style="background:#FFF3E0;">
-        <i class="bi bi-database-fill" style="color:#E65100;"></i>
+      <div class="icon-box" style="background:#E8F5E9;">
+        <i class="bi bi-clipboard2-pulse-fill" style="color:#2E7D32;"></i>
       </div>
       <div>
-        <div class="stat-value" style="color:#E65100;">{{ status.storage.usage_percent }}%</div>
-        <div class="stat-label">存储使用率</div>
+        <div class="stat-value" style="color:#2E7D32;">{{ stats.record_count }}</div>
+        <div class="stat-label">健康记录</div>
+        <div class="stat-trend text-muted">累计检测条数</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-3 col-sm-6">
+    <div class="stat-card">
+      <div class="icon-box" style="background:#FFF3E0;">
+        <i class="bi bi-exclamation-triangle-fill" style="color:#E65100;"></i>
+      </div>
+      <div>
+        <div class="stat-value" style="color:#E65100;">{{ stats.warning_count }}</div>
+        <div class="stat-label">健康预警</div>
         <div class="stat-trend text-muted">
-          已用 {{ status.storage.used_capacity_gb }} GB / 剩余 {{ status.storage.remaining_capacity_gb }} GB
+          待处置 <span style="color:#E65100;font-weight:600;">{{ stats.pending_count }}</span>
+          · 已处置 <span style="color:#2E7D32;font-weight:600;">{{ stats.resolved_count }}</span>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-3 col-sm-6">
+    <div class="stat-card">
+      <div class="icon-box" style="background:#F3E5F5;">
+        <i class="bi bi-check2-circle" style="color:#6A1B9A;"></i>
+      </div>
+      <div>
+        <div class="stat-value" style="color:#6A1B9A;">{{ stats.resolve_rate }}%</div>
+        <div class="stat-label">预警处置率</div>
+        <div class="stat-trend text-muted">已处置占总预警比</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{# ── 月度趋势图 ────────────────────────────────────── #}
+<div class="row g-3 mb-4">
+  <div class="col-xl-12">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-bar-chart-line-fill" style="color:#1565C0;"></i>
+        <h6>近6个月数据增长趋势</h6>
+        <span class="badge ms-auto" style="background:#E3F2FD;color:#1565C0;font-size:11px;">真实数据</span>
+      </div>
+      <div class="p-3">
+        <div id="trendChart" style="width:100%;height:360px;"></div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- HDFS 目录结构 -->
-<div class="row g-3">
-  <div class="col-xl-8">
-    <div class="chart-card">
+{# ── 预警分布 + 数据来源 ────────────────────────────── #}
+<div class="row g-3 mb-4">
+
+  {# 预警严重程度 饼图 #}
+  <div class="col-xl-4">
+    <div class="chart-card h-100">
       <div class="chart-header">
-        <i class="bi bi-folder-fill" style="color:#1565C0;"></i>
-        <h6>HDFS 存储目录结构</h6>
-        <span class="badge bg-success ms-auto" style="font-size:10px;">
-          {{ '真实数据' if status.connected else '模拟数据' }}
-        </span>
+        <i class="bi bi-pie-chart-fill" style="color:#E65100;"></i>
+        <h6>预警严重程度分布</h6>
       </div>
       <div class="p-3">
-        <table class="table table-hover mb-0">
+        <div id="severityChart" style="width:100%;height:260px;"></div>
+      </div>
+    </div>
+  </div>
+
+  {# 预警类型 横向柱状 #}
+  <div class="col-xl-4">
+    <div class="chart-card h-100">
+      <div class="chart-header">
+        <i class="bi bi-bar-chart-steps" style="color:#6A1B9A;"></i>
+        <h6>预警类型分布</h6>
+      </div>
+      <div class="p-3">
+        <div id="typeChart" style="width:100%;height:260px;"></div>
+      </div>
+    </div>
+  </div>
+
+  {# 数据来源 柱状图 #}
+  <div class="col-xl-4">
+    <div class="chart-card h-100">
+      <div class="chart-header">
+        <i class="bi bi-hdd-fill" style="color:#2E7D32;"></i>
+        <h6>记录数据来源</h6>
+      </div>
+      <div class="p-3">
+        <div id="sourceChart" style="width:100%;height:260px;"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{# ── 数据表汇总 ────────────────────────────────────── #}
+<div class="row g-3">
+  <div class="col-xl-12">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-table" style="color:#455A64;"></i>
+        <h6>核心数据表统计</h6>
+      </div>
+      <div class="p-3">
+        <table class="table table-hover mb-0" style="font-size:14px;">
           <thead>
-            <tr><th>路径</th><th>说明</th><th>状态</th></tr>
+            <tr>
+              <th>数据表</th>
+              <th>描述</th>
+              <th>当前记录数</th>
+              <th>占数据总量</th>
+              <th>存储引擎</th>
+            </tr>
           </thead>
           <tbody>
-            {% for path, desc in status.paths.items() %}
+            {% set total = stats.elderly_count + stats.record_count + stats.warning_count %}
             <tr>
-              <td style="font-family:monospace;font-size:13px;color:#1565C0;">{{ path }}</td>
-              <td style="font-size:13px;">{{ desc }}</td>
+              <td><code>elderly</code></td>
+              <td>老人健康档案</td>
+              <td><strong>{{ stats.elderly_count }}</strong></td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div style="flex:1;background:#eee;border-radius:4px;height:8px;">
+                    <div style="width:{{ (stats.elderly_count / total * 100)|round|int if total > 0 else 0 }}%;
+                                background:#1565C0;height:100%;border-radius:4px;"></div>
+                  </div>
+                  <small>{{ (stats.elderly_count / total * 100)|round(1) if total > 0 else 0 }}%</small>
+                </div>
+              </td>
               <td><span class="badge bg-success">正常</span></td>
             </tr>
-            {% endfor %}
+            <tr>
+              <td><code>health_records</code></td>
+              <td>生命体征检测记录</td>
+              <td><strong>{{ stats.record_count }}</strong></td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div style="flex:1;background:#eee;border-radius:4px;height:8px;">
+                    <div style="width:{{ (stats.record_count / total * 100)|round|int if total > 0 else 0 }}%;
+                                background:#2E7D32;height:100%;border-radius:4px;"></div>
+                  </div>
+                  <small>{{ (stats.record_count / total * 100)|round(1) if total > 0 else 0 }}%</small>
+                </div>
+              </td>
+              <td><span class="badge bg-success">正常</span></td>
+            </tr>
+            <tr>
+              <td><code>health_warnings</code></td>
+              <td>健康预警记录</td>
+              <td><strong>{{ stats.warning_count }}</strong></td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div style="flex:1;background:#eee;border-radius:4px;height:8px;">
+                    <div style="width:{{ (stats.warning_count / total * 100)|round|int if total > 0 else 0 }}%;
+                                background:#E65100;height:100%;border-radius:4px;"></div>
+                  </div>
+                  <small>{{ (stats.warning_count / total * 100)|round(1) if total > 0 else 0 }}%</small>
+                </div>
+              </td>
+              <td><span class="badge bg-success">正常</span></td>
+            </tr>
           </tbody>
+          <tfoot>
+            <tr style="background:#f5f5f5;">
+              <td colspan="2"><strong>合计</strong></td>
+              <td><strong>{{ total }}</strong></td>
+              <td colspan="2" class="text-muted" style="font-size:12px;">
+                SQLite 本地数据库 · medical_care.db
+              </td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </div>
   </div>
-
-  <!-- 知识卡片 -->
-  <div class="col-xl-4">
-    <div class="chart-card">
-      <div class="chart-header">
-        <i class="bi bi-book-fill" style="color:#6A1B9A;"></i>
-        <h6>知识点8：HDFS</h6>
-      </div>
-      <div class="p-4" style="font-size:13px;color:#555;line-height:2;">
-        <div><strong>WebHDFS REST API</strong></div>
-        <div>✅ 文件上传/下载</div>
-        <div>✅ 目录浏览和创建</div>
-        <div>✅ 文件状态查询</div>
-        <div>✅ 追加写入</div>
-        <div>✅ NameNode 健康检查</div>
-        <hr>
-        <div style="font-size:11px;color:#999;">
-          HDFS 部署于 Linux VM<br>
-          <code>hdfs://hadoop01:9000</code>
-        </div>
-      </div>
-    </div>
-  </div>
 </div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  const months  = {{ stats.months | tojson }};
+  const records = {{ stats.monthly_record_counts | tojson }};
+  const warns   = {{ stats.monthly_warning_counts | tojson }};
+
+  // ── 近6个月趋势（柱状+折线双Y轴）────────
+  echarts.init(document.getElementById('trendChart')).setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['健康记录数', '预警条数'], top: 5 },
+    grid: { left: 60, right: 60, top: 50, bottom: 30 },
+    xAxis: { type: 'category', data: months },
+    yAxis: [
+      { type: 'value', name: '健康记录数', minInterval: 1 },
+      { type: 'value', name: '预警条数',   minInterval: 1 }
+    ],
+    series: [
+      {
+        name: '健康记录数', type: 'bar', data: records,
+        itemStyle: { color: '#1565C0', borderRadius: [5,5,0,0] },
+        barWidth: '40%'
+      },
+      {
+        name: '预警条数', type: 'line', yAxisIndex: 1, data: warns,
+        lineStyle: { color: '#E65100', width: 3 },
+        itemStyle: { color: '#E65100' },
+        symbolSize: 8,
+        areaStyle: { color: 'rgba(230,81,0,0.08)' }
+      }
+    ]
+  });
+
+  // ── 预警严重程度 饼图 ────────────────
+  echarts.init(document.getElementById('severityChart')).setOption({
+    tooltip: { trigger: 'item' },
+    legend: { bottom: 0, textStyle: { fontSize: 11 } },
+    series: [{
+      type: 'pie', radius: ['50%','72%'], center: ['50%','45%'],
+      avoidLabelOverlap: false,
+      label: { show: false },
+      emphasis: { label: { show: true, fontSize: 13, fontWeight: 'bold' } },
+      data: [
+        { value: {{ stats.severity_counts[0] }}, name: '紧急', itemStyle: { color: '#C62828' } },
+        { value: {{ stats.severity_counts[1] }}, name: '高危', itemStyle: { color: '#EF6C00' } },
+        { value: {{ stats.severity_counts[2] }}, name: '中等', itemStyle: { color: '#F9A825' } },
+        { value: {{ stats.severity_counts[3] }}, name: '低危', itemStyle: { color: '#558B2F' } }
+      ]
+    }]
+  });
+
+  // ── 预警类型 横向柱状 ────────────────
+  echarts.init(document.getElementById('typeChart')).setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 90, right: 30, top: 10, bottom: 20 },
+    xAxis: { type: 'value', minInterval: 1 },
+    yAxis: { type: 'category', data: {{ stats.type_labels | tojson }} },
+    series: [{
+      type: 'bar', data: {{ stats.type_counts | tojson }},
+      itemStyle: { borderRadius: [0,5,5,0] },
+      color: new echarts.graphic.LinearGradient(0,0,1,0,[
+        { offset: 0, color: '#7B1FA2' },
+        { offset: 1, color: '#E040FB' }
+      ])
+    }]
+  });
+
+  // ── 数据来源 柱状图 ──────────────────
+  echarts.init(document.getElementById('sourceChart')).setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 90, right: 30, top: 10, bottom: 20 },
+    xAxis: { type: 'category', data: {{ stats.source_labels | tojson }}, axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', minInterval: 1 },
+    series: [{
+      type: 'bar', data: {{ stats.source_counts | tojson }},
+      itemStyle: { borderRadius: [5,5,0,0] },
+      color: new echarts.graphic.LinearGradient(0,0,0,1,[
+        { offset: 0, color: '#2E7D32' },
+        { offset: 1, color: '#81C784' }
+      ])
+    }]
+  });
+
+})();
+</script>
 {% endblock %}

@@ -158,43 +158,6 @@ def clustering():
     return jsonify(get_clustering_data())
 
 
-# ═══════════════════════════════════════════════════════
-# 大数据组件状态
-# ═══════════════════════════════════════════════════════
-@api_bp.route('/hdfs/status')
-@login_required
-@cache.cached(timeout=30, key_prefix='api_hdfs_status')
-def hdfs_status():
-    """HDFS存储状态（知识点8）"""
-    from utils.hdfs_utils import get_hdfs_status
-    return jsonify(get_hdfs_status())
-
-
-@api_bp.route('/spark/jobs')
-@login_required
-@cache.cached(timeout=60, key_prefix='api_spark_jobs')
-def spark_jobs_status():
-    """Spark 离线分析任务结果（读取 spark_output/ 目录）"""
-    import os
-    from pathlib import Path
-    output_dir = Path(__file__).parent.parent / 'spark_output'
-    if not output_dir.exists():
-        return jsonify({'jobs': [], 'message': 'spark_output目录不存在'})
-    jobs = []
-    for f in sorted(output_dir.glob('*.csv')):
-        try:
-            df = pd.read_csv(f) if False else None  # 延迟导入
-        except Exception:
-            df = None
-        stat = f.stat()
-        jobs.append({
-            'name': f.stem,
-            'file': f.name,
-            'size_kb': round(stat.st_size / 1024, 2),
-            'modified': datetime.fromtimestamp(stat.st_mtime).strftime('%Y-%m-%d %H:%M:%S'),
-        })
-    return jsonify({'jobs': jobs, 'count': len(jobs)})
-
 
 @api_bp.route('/mongo/stats')
 @login_required

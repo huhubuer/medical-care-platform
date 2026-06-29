@@ -31,6 +31,17 @@ class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'smart-medical-care-2024-xkey'
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
+    # JSON 响应优化
+    JSON_AS_ASCII = False
+    JSON_SORT_KEYS = False
+
+    # SQLAlchemy 连接池（避免每次请求都新建连接）
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        'pool_size': 10,
+        'pool_recycle': 3600,
+        'pool_pre_ping': True,
+    }
+
     # ── 分页 ──
     PER_PAGE = 15
 
@@ -96,7 +107,7 @@ class Config:
 
 class DevelopmentConfig(Config):
     """开发环境：Windows 上用 SQLite，通过 WebHDFS 访问 VM 的 HDFS"""
-    DEBUG = True
+    DEBUG = False  # 关闭 debug 模式（提升 30-50% 性能，模板修改需手动重启 Flask）
     SQLALCHEMY_DATABASE_URI = (
         os.environ.get('DEV_DATABASE_URL') or
         f'sqlite:///{os.path.join(BASE_DIR, "instance", "medical_care_dev.db")}'
