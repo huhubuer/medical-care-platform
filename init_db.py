@@ -17,9 +17,8 @@ from models.models import (db, User, Region, MedicalInstitution, Doctor,
                     Elderly, HealthRecord, HealthWarning,
                     KnowledgeArticle, ServiceProvider,
                     ServiceType, SchedulingModel, SchedulingTask,
-                    SchedulingProcessLog)
-
-                    KnowledgeArticle, ServiceProvider, FamilyMember)
+                    SchedulingProcessLog,
+                    FamilyMember)
 
 
 app = create_app('development')
@@ -133,7 +132,6 @@ def make_elderly(regions, doctors, insts, n=60):
         age = random.randint(60, 95)
         birth = date.today().replace(year=date.today().year - age)
 
-        # 患慢性病数量与年龄正相关
         num_diseases = random.choices([0, 1, 2, 3], weights=[20, 35, 30, 15])[0]
         diseases = random.sample(CHRONIC_DISEASES_POOL, num_diseases)
 
@@ -179,29 +177,21 @@ def make_health_records(elderly_list, days=90):
         has_hyper = '高血压' in (e.get_chronic_diseases())
         has_dm = '糖尿病' in (e.get_chronic_diseases())
 
-        for day_offset in range(days, 0, -3):   # 每3天一条记录
+        for day_offset in range(days, 0, -3):
             record_date = datetime.now() - timedelta(days=day_offset)
 
-            # ── 血压 ──────────────────────────────────────────────
             base_sys = 150 if has_hyper else 120
             sys_bp = round(base_sys + random.gauss(0, 10), 1)
             dias_bp = round(sys_bp * 0.65 + random.gauss(0, 5), 1)
 
-            # ── 血糖 ──────────────────────────────────────────────
             base_sugar = 8.5 if has_dm else 5.2
             sugar = round(base_sugar + random.gauss(0, 0.8), 1)
 
-            # ── 心率 ──────────────────────────────────────────────
             hr = round(random.gauss(75, 8), 0)
-
-            # ── 体温 ──────────────────────────────────────────────
             temp = round(36.5 + random.gauss(0, 0.3), 1)
-
-            # ── 血氧 ──────────────────────────────────────────────
             spo2 = round(random.gauss(97, 1.5), 1)
             spo2 = max(88.0, min(100.0, spo2))
 
-            # ── 体重 / BMI ────────────────────────────────────────
             weight = round(random.gauss(65, 10), 1)
             height = round(random.gauss(165, 8), 1)
             bmi = round(weight / (height / 100) ** 2, 1)
@@ -227,7 +217,6 @@ def make_health_records(elderly_list, days=90):
     db.session.add_all(records_all)
     db.session.flush()
 
-    # ── 自动生成预警 ──────────────────────────────────────────────
     THRESHOLDS = {
         'systolic_bp': 140, 'diastolic_bp': 90,
         'blood_sugar': 7.0, 'spo2': 95, 'heart_rate_high': 100
@@ -284,7 +273,7 @@ def make_knowledge():
     ]
     items = []
     for title, cat, summary, content in articles:
-        for j in range(4):      # 每类4篇文章
+        for j in range(4):
             items.append(KnowledgeArticle(
                 title=f'{title}（{j+1}）' if j > 0 else title,
                 category=cat,
@@ -319,9 +308,7 @@ def make_service_providers(regions):
 
 def make_family_members(elderly_list):
     """创建家属绑定数据（供小程序登录测试）"""
-    # 固定的测试账号，方便调试
     test_accounts = [
-        # (手机号, 姓名, 关系, 老人索引)
         ('13800000001', '张大明', '儿子', 0),
         ('13800000001', '张大明', '儿子', 1),
         ('13800000002', '李小红', '女儿', 0),
@@ -343,68 +330,6 @@ def make_family_members(elderly_list):
                 relation=rel,
             ))
     db.session.add_all(members)
-    return members
-
-
-def init_database():
-    """主初始化函数（支持重复运行，已有数据自动跳过）"""
-    with app.app_context():
-        print('🗄️  正在创建数据库表...')
-        db.create_all()
-
-        # ── 核心数据：仅首次创建 ──────────────────────────
-        if User.query.count() == 0:
-            print('👤 创建管理员账号...')
-            admin = User(username='admin', name='系统管理员', role='admin',
-                         email='admin@medical-care.com', phone='13800000000')
-            admin.set_password('admin123')
-            db.session.add(admin)
-
-            print('🗺️  创建行政区划...')
-            regions = make_regions()
-
-            print('🏥 创建医疗机构...')
-            insts = make_institutions(regions)
-
-            print('👨‍⚕️ 创建医生信息...')
-            doctors = make_doctors(insts)
-
-            print('👴 创建老人档案（60人）...')
-            elderly_list = make_elderly(regions, doctors, insts, n=60)
-
-            print('📊 生成健康记录（约1800条）...')
-            make_health_records(elderly_list, days=90)
-
-            print('📚 创建健康知识库...')
-            make_knowledge()
-
-            print('🏠 创建养老服务商...')
-            make_service_providers(regions)
-        else:
-            print('⚠️  核心数据已存在，跳过重复创建。')
-
-        # ── 调度系统基础数据：始终检查并补录 ─────────────
-        print('📋 检查调度系统基础数据...')
-        make_service_types()
-        make_scheduling_models()
-        make_scheduling_tasks()
-
-        print('👪 创建家属绑定...')
-        make_family_members(elderly_list)
-
-        db.session.commit()
-        print('\n✅ 数据库就绪！')
-        print('=' * 45)
-        print(f'  老人档案：{Elderly.query.count()} 条')
-        print(f'  健康记录：{HealthRecord.query.count()} 条')
-        print(f'  健康预警：{HealthWarning.query.count()} 条')
-        print(f'  知识文章：{KnowledgeArticle.query.count()} 篇')
-        print(f'  医疗机构：{MedicalInstitution.query.count()} 家')
-        print(f'  服务类型：{ServiceType.query.count()} 种')
-        print(f'  调度模型：{SchedulingModel.query.count()} 个')
-        print(f'  调度工单：{SchedulingTask.query.count()} 条')
-        print(f'  过程日志：{SchedulingProcessLog.query.count()} 条')
-        print('=' * 45)
 
 
 # ─── 调度系统：服务类型基础数据 ──────────────────────────────────
@@ -484,7 +409,6 @@ def make_scheduling_tasks():
     log_count = 0
 
     for i in range(35):
-        # 随机选老人、服务类型、服务商
         e = random.choice(elderly_list)
         st = random.choice(service_types)
         prov = random.choice(providers)
@@ -492,7 +416,6 @@ def make_scheduling_tasks():
         status = random.choice(STATUSES)
         priority = random.choice(PRIORITIES)
 
-        # 时间：分散在最近7天
         days_ago = random.randint(0, 6)
         created_at = datetime.now() - timedelta(days=days_ago, hours=random.randint(0, 20))
         scheduled_date = (date.today() - timedelta(days=random.randint(-1, 3)))
@@ -518,7 +441,6 @@ def make_scheduling_tasks():
             created_at=created_at,
         )
 
-        # 根据状态补充时间字段
         if status in ('assigned', 'in_progress', 'completed', 'cancelled'):
             task.assigned_at = created_at + timedelta(minutes=random.randint(5, 30))
         if status in ('in_progress', 'completed'):
@@ -530,7 +452,6 @@ def make_scheduling_tasks():
         db.session.flush()
         task_count += 1
 
-        # ── 写过程日志 ────────────────────────────────
         log1 = SchedulingProcessLog(
             task_id=task.id, from_status='', to_status='pending',
             operator_id=admin.id if admin else None,
@@ -586,11 +507,76 @@ def make_scheduling_tasks():
 
     print(f'  ✓ 已生成 {task_count} 条示例工单 + {log_count} 条过程日志')
 
+
+def init_database():
+    """主初始化函数（支持重复运行，已有数据自动跳过）"""
+    with app.app_context():
+        print('🗄️  正在创建数据库表...')
+        db.create_all()
+
+        # ── 核心数据：仅首次创建 ──────────────────────────
+        elderly_list = None
+        if User.query.count() == 0:
+            print('👤 创建管理员账号...')
+            admin = User(username='admin', name='系统管理员', role='admin',
+                         email='admin@medical-care.com', phone='13800000000')
+            admin.set_password('admin123')
+            db.session.add(admin)
+
+            print('🗺️ 创建行政区划...')
+            regions = make_regions()
+
+            print('🏥 创建医疗机构...')
+            insts = make_institutions(regions)
+
+            print('👨‍⚕️ 创建医生信息...')
+            doctors = make_doctors(insts)
+
+            print('👴 创建老人档案（60人）...')
+            elderly_list = make_elderly(regions, doctors, insts, n=60)
+
+            print('📊 生成健康记录（约1800条）...')
+            make_health_records(elderly_list, days=90)
+
+            print('📚 创建健康知识库...')
+            make_knowledge()
+
+            print('🏠 创建养老服务商...')
+            make_service_providers(regions)
+        else:
+            print('⚠️  核心数据已存在，跳过重复创建。')
+            # 从数据库重新加载老人列表（用于后续家属绑定等）
+            elderly_list = Elderly.query.all()
+
+        # ── 调度系统基础数据 ────────────────────────
+        print('📋 检查调度系统基础数据...')
+        make_service_types()
+        make_scheduling_models()
+        make_scheduling_tasks()
+
+        # ── 家属绑定 ────────────────────────────────
+        print('👪 创建家属绑定...')
+        make_family_members(elderly_list)
+
+        # ── 提交 & 汇总 ─────────────────────────────
+        db.session.commit()
+        print('\n✅ 数据库初始化完成！')
+        print('=' * 50)
+        print(f'  老人档案：{Elderly.query.count()} 条')
+        print(f'  健康记录：{HealthRecord.query.count()} 条')
+        print(f'  健康预警：{HealthWarning.query.count()} 条')
+        print(f'  知识文章：{KnowledgeArticle.query.count()} 篇')
+        print(f'  医疗机构：{MedicalInstitution.query.count()} 家')
+        print(f'  服务类型：{ServiceType.query.count()} 种')
+        print(f'  调度模型：{SchedulingModel.query.count()} 个')
+        print(f'  调度工单：{SchedulingTask.query.count()} 条')
+        print(f'  过程日志：{SchedulingProcessLog.query.count()} 条')
+        print(f'  家属绑定：{FamilyMember.query.count()} 人')
+        print('=' * 50)
         print('\n🌐 启动服务：python app.py')
         print('🔑 管理员账号：admin / admin123')
         print('🔑 医生账号：doctor01~doctor20 / doctor123')
-        print('📱 小程序家属测试：任意号码 13800000001~13800000005')
-
+        print('📱 小程序家属测试：13800000001~13800000005')
 
 
 if __name__ == '__main__':
