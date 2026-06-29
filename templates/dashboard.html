@@ -126,10 +126,10 @@
   </div>
 </div>
 
-<!-- ══ 热力图 + 散点图 ════════════════════════════════════════ -->
+<!-- ══ 热力图 ══════════════════════════════════════════════════ -->
 <div class="row g-3 mb-4">
   <!-- 图表6：区域慢病分布热力图 -->
-  <div class="col-xl-7">
+  <div class="col-xl-12">
     <div class="chart-card">
       <div class="chart-header">
         <i class="bi bi-grid-3x3-gap-fill" style="color:#00695C;"></i>
@@ -137,20 +137,7 @@
         <span class="badge bg-success ms-auto" style="font-size:10px;">Spark MLlib 分析结果</span>
       </div>
       <div class="chart-body">
-        <div id="chart-disease-heatmap" class="chart-container" style="height:280px;"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 图表7：健康指标散点图 -->
-  <div class="col-xl-5">
-    <div class="chart-card">
-      <div class="chart-header">
-        <i class="bi bi-scatter-chart" style="color:#AD1457;"></i>
-        <h6>血压 vs 血糖 风险散点图</h6>
-      </div>
-      <div class="chart-body">
-        <div id="chart-bp-sugar-scatter" class="chart-container" style="height:280px;"></div>
+        <div id="chart-disease-heatmap" class="chart-container" style="height:360px;"></div>
       </div>
     </div>
   </div>
@@ -451,54 +438,5 @@ function resolveWarning(wid, btn) {
   });
   window.addEventListener('resize', () => chart.resize());
 })();
-
-// ⑦ 血压 vs 血糖 风险散点图（从真实数据库聚类数据获取）
-(function () {
-  const chart = echarts.init(document.getElementById('chart-bp-sugar-scatter'));
-
-  fetch('/api/predict/clustering')
-    .then(r => r.json())
-    .then(data => {
-      if (!data.scatter || data.scatter.length === 0) throw new Error('无数据');
-
-      const colorMap = { '健康': '#4CAF50', '轻度风险': '#FFC107', '中度风险': '#FF9800', '高危': '#F44336' };
-      const groups = {};
-      data.scatter.forEach(p => {
-        const label = p.cluster || '未知';
-        if (!groups[label]) groups[label] = [];
-        groups[label].push([p.systolic_bp, p.blood_sugar]);
-      });
-
-      const series = Object.entries(groups).map(([label, points]) => ({
-        name: label,
-        type: 'scatter',
-        data: points,
-        symbolSize: 10,
-        itemStyle: { color: colorMap[label] || '#9E9E9E', opacity: 0.8 }
-      }));
-
-      chart.setOption({
-        tooltip: {
-          trigger: 'item',
-          formatter: p => `收缩压: ${p.data[0]} mmHg<br/>血糖: ${p.data[1]} mmol/L`
-        },
-        legend: { data: series.map(s => s.name), top: 0, right: 0,
-                  textStyle: { fontSize: 11 } },
-        grid: { top: 28, right: 16, bottom: 36, left: 52 },
-        xAxis: { type: 'value', name: '收缩压(mmHg)', min: 100, max: 200,
-                 nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 } },
-        yAxis: { type: 'value', name: '血糖(mmol/L)', min: 3, max: 14,
-                 nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 } },
-        series: series
-      });
-    })
-    .catch(err => {
-      document.getElementById('chart-bp-sugar-scatter').innerHTML =
-        '<p class="text-muted text-center" style="padding-top:100px;">加载失败，请刷新重试</p>';
-    });
-
-  window.addEventListener('resize', () => chart.resize());
-})();
-
 </script>
 {% endblock %}
