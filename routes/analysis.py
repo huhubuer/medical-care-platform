@@ -116,9 +116,16 @@ def smart_analysis():
     """智能分析中心 - 纯 Python 实现（替代 Spark 模拟页）"""
     import pandas as pd
     from models.models import Elderly, HealthRecord, HealthWarning
-    from utils.python_analysis import run_analysis
 
     try:
+        # ── 尝试加载 utils.python_analysis（同学可能漏 push 的模块） ──
+        try:
+            from utils.python_analysis import run_analysis
+            _has_analysis_module = True
+        except ImportError as _ie:
+            _has_analysis_module = False
+            _import_err = str(_ie)
+
         # ── 从数据库加载完整数据 → DataFrame ─────
         elderly_rows = Elderly.query.with_entities(
             Elderly.id, Elderly.name, Elderly.age
@@ -147,6 +154,14 @@ def smart_analysis():
         ])
 
         # ── 执行分析 ─────────────────────────
+        if not _has_analysis_module:
+            # 缺分析模块：返回纯错误页（不走 spark_status.html 模板，
+            # 因为模板里 regression/cluster 等字段无 if 包裹会触发 UndefinedError）
+            return render_template(
+                'analysis/analysis_unavailable.html',
+                error_msg=f'分析模块未就绪 ({_import_err})。请等待团队成员提交 utils/python_analysis.py 后再访问此页。'
+            )
+
         result = run_analysis(elderly_df, records_df, warnings_df)
 
         return render_template('analysis/spark_status.html', analysis=result)
