@@ -83,19 +83,69 @@ def prepare_training_data():
 
 
 def _generate_mock_data():
-    """生成模拟训练数据（当数据库不可用时）"""
+    """生成模拟训练数据（当数据库不可用时）
+    
+    数据设计原则：收缩压和血糖只有弱相关（共病率约40%），
+    即收缩压高的人不一定血糖高，更贴近真实医学分布。
+    """
     import pandas as pd
     np.random.seed(42)
     n = 2000
+
+    # ── 年龄 ──
+    age = np.random.randint(60, 95, n)
+
+    # ── 收缩压：约30%为高血压（>=140），其余正常/临界 ──
+    is_hypertension = np.random.rand(n) < 0.30
+    systolic_bp = np.where(
+        is_hypertension,
+        np.random.normal(155, 15, n).clip(140, 200),   # 高血压组
+        np.random.normal(125, 12, n).clip(90, 139)      # 正常组
+    )
+    diastolic_bp = np.where(
+        is_hypertension,
+        np.random.normal(95, 10, n).clip(85, 120),
+        np.random.normal(80, 8, n).clip(50, 84)
+    )
+
+    # ── 血糖：约20%为糖尿病（>=7.0），与血压仅弱相关 ──
+    # 高血压患者中约40%同时血糖偏高（共病），非高血压中约10%
+    is_diabetes = np.zeros(n, dtype=bool)
+    for i in range(n):
+        if is_hypertension[i]:
+            is_diabetes[i] = np.random.rand() < 0.40  # 共病率40%
+        else:
+            is_diabetes[i] = np.random.rand() < 0.10  # 仅10%血糖高
+    blood_sugar = np.where(
+        is_diabetes,
+        np.random.normal(8.5, 2.0, n).clip(7.0, 20.0),
+        np.random.normal(5.2, 0.9, n).clip(3.0, 6.9)
+    )
+
+    # ── 其他特征独立生成 ──
+    heart_rate = np.random.normal(75, 12, n).clip(45, 130)
+    spo2 = np.random.normal(97, 2, n).clip(90, 100)
+    # BMI与高血压弱相关
+    bmi = np.where(
+        is_hypertension,
+        np.random.normal(26, 4, n).clip(18, 40),
+        np.random.normal(23, 3.5, n).clip(16, 35)
+    )
+    steps = np.where(
+        is_hypertension | is_diabetes,
+        np.random.randint(200, 4000, n).astype(float),
+        np.random.randint(1500, 9000, n).astype(float)
+    )
+
     df = pd.DataFrame({
-        'age':          np.random.randint(60, 95, n),
-        'systolic_bp':  np.random.normal(135, 22, n).clip(80, 200),
-        'diastolic_bp': np.random.normal(85, 12, n).clip(50, 120),
-        'blood_sugar':  np.random.normal(6.5, 2.2, n).clip(2.5, 25.0),
-        'heart_rate':   np.random.normal(75, 12, n).clip(40, 140),
-        'spo2':         np.random.normal(97, 2, n).clip(85, 100),
-        'bmi':          np.random.normal(24, 4, n).clip(14, 45),
-        'steps':        np.random.randint(200, 9000, n).astype(float),
+        'age':          age,
+        'systolic_bp':  np.round(systolic_bp, 1),
+        'diastolic_bp': np.round(diastolic_bp, 1),
+        'blood_sugar':  np.round(blood_sugar, 1),
+        'heart_rate':   np.round(heart_rate, 1),
+        'spo2':         np.round(spo2, 1),
+        'bmi':          np.round(bmi, 1),
+        'steps':        steps,
     })
     df['bp_risk'] = (df['systolic_bp'] >= 140).astype(int)
     df['dm_risk'] = (df['blood_sugar'] >= 7.0).astype(int)
