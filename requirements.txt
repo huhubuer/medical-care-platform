@@ -44,6 +44,9 @@ fake-useragent==1.5.1  # 随机 User-Agent
 # NoSQL 数据库（知识点7：MongoDB）
 pymongo==4.7.2       # MongoDB 驱动（需启动 MongoDB 服务）
 
+# 缓存（Redis 客户端）
+redis==5.0.7         # Redis Python 驱动（Flask-Caching RedisCache 后端）
+
 # 大数据(可选,需Hadoop/Spark环境)
 # pyspark==3.5.1     # 需要Java环境
 
