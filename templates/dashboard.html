@@ -126,10 +126,10 @@
   </div>
 </div>
 
-<!-- ══ 热力图 + 散点图 ════════════════════════════════════════ -->
+<!-- ══ 热力图 ══════════════════════════════════════════════════ -->
 <div class="row g-3 mb-4">
   <!-- 图表6：区域慢病分布热力图 -->
-  <div class="col-xl-7">
+  <div class="col-xl-12">
     <div class="chart-card">
       <div class="chart-header">
         <i class="bi bi-grid-3x3-gap-fill" style="color:#00695C;"></i>
@@ -137,20 +137,7 @@
         <span class="badge bg-success ms-auto" style="font-size:10px;">Spark MLlib 分析结果</span>
       </div>
       <div class="chart-body">
-        <div id="chart-disease-heatmap" class="chart-container" style="height:280px;"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 图表7：健康指标散点图 -->
-  <div class="col-xl-5">
-    <div class="chart-card">
-      <div class="chart-header">
-        <i class="bi bi-scatter-chart" style="color:#AD1457;"></i>
-        <h6>血压 vs 血糖 风险散点图</h6>
-      </div>
-      <div class="chart-body">
-        <div id="chart-bp-sugar-scatter" class="chart-container" style="height:280px;"></div>
+        <div id="chart-disease-heatmap" class="chart-container" style="height:360px;"></div>
       </div>
     </div>
   </div>
@@ -471,52 +458,5 @@ function resolveWarning(wid, btn) {
   });
   window.addEventListener('resize', () => chart.resize());
 })();
-
-// ⑦ 血压 vs 血糖 风险散点图
-(function () {
-  // 按风险等级分组的模拟数据
-  const groups = [
-    { name: '健康', color: '#4CAF50',
-      data: Array.from({length: 30}, () => [
-        Math.round(110 + Math.random()*20),
-        +(4.0 + Math.random()*2.5).toFixed(1)]) },
-    { name: '轻度风险', color: '#FFC107',
-      data: Array.from({length: 20}, () => [
-        Math.round(130 + Math.random()*15),
-        +(6.0 + Math.random()*2).toFixed(1)]) },
-    { name: '中度风险', color: '#FF9800',
-      data: Array.from({length: 12}, () => [
-        Math.round(145 + Math.random()*20),
-        +(7.5 + Math.random()*2.5).toFixed(1)]) },
-    { name: '高危', color: '#F44336',
-      data: Array.from({length: 8}, () => [
-        Math.round(165 + Math.random()*25),
-        +(9.5 + Math.random()*3).toFixed(1)]) },
-  ];
-
-  const chart = echarts.init(document.getElementById('chart-bp-sugar-scatter'));
-  chart.setOption({
-    tooltip: {
-      trigger: 'item',
-      formatter: p => `收缩压: ${p.data[0]} mmHg<br/>血糖: ${p.data[1]} mmol/L`
-    },
-    legend: { data: groups.map(g => g.name), top: 0, right: 0,
-              textStyle: { fontSize: 11 } },
-    grid: { top: 28, right: 16, bottom: 36, left: 52 },
-    xAxis: { type: 'value', name: '收缩压(mmHg)', min: 100, max: 200,
-             nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 } },
-    yAxis: { type: 'value', name: '血糖(mmol/L)', min: 3, max: 14,
-             nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 } },
-    series: groups.map(g => ({
-      name: g.name,
-      type: 'scatter',
-      data: g.data,
-      symbolSize: 10,
-      itemStyle: { color: g.color, opacity: 0.8 }
-    }))
-  });
-  window.addEventListener('resize', () => chart.resize());
-})();
-
 </script>
 {% endblock %}
