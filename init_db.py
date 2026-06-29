@@ -229,67 +229,146 @@ def make_health_records(elderly_list, days=90):
     db.session.flush()
 
 
-def make_warnings():
-    """基于健康记录生成预警数据（支持重复运行补录）"""
-    if HealthWarning.query.count() > 0:
-        print('  ✓ 预警数据已存在，跳过')
-        return
+def _calc_resolve_chance(days_ago, severity, warning_type, freq_rank):
+    """
+    综合因素计算「已处置」概率。
 
-    records_all = HealthRecord.query.all()
+    四个维度：
+    ① 时间因素（基础分）：越旧越可能已处理
+    ② 严重程度：critical 必优先处理，low 可能被搁置
+    ③ 预警类型：低血氧最为危急，优先处置
+    ④ 累计频率：同一老人预警越多，越被关注 → 后续预警处理更快
+    """
+    # ── ① 时间基础分 ──
+    if days_ago > 60:
+        base = 0.85
+    elif days_ago > 30:
+        base = 0.60
+    elif days_ago > 14:
+        base = 0.40
+    else:
+        base = 0.15
+
+    # ── ② 严重程度加成 ──
+    sev_bonus = {'critical': 0.25, 'high': 0.15, 'medium': 0.00, 'low': -0.10}
+    bonus = sev_bonus.get(severity, 0.0)
+
+    # ── ③ 预警类型加成（低血氧最紧急）──
+    if warning_type == 'low_spo2':
+        bonus += 0.12
+
+    # ── ④ 累计频率加成（同老人第N条预警，被重点关照）──
+    bonus += min(0.18, freq_rank * 0.025)
+
+    # 最终概率，夹在 3%~95% 之间（避免 0% 和 100% 极端值）
+    return max(0.03, min(0.95, base + bonus))
+
+
+def make_warnings(force=False):
+    """基于健康记录生成预警，按月均匀分布，综合因素决定状态"""
+    existing = HealthWarning.query.count()
+    if existing > 0 and not force:
+        print(f'  ✓ 预警数据已存在（{existing}条），跳过。需要重建请用 --force-warnings 或 --force-records')
+        return
+    if force and existing > 0:
+        HealthWarning.query.delete()
+        db.session.flush()
+        print(f'  🗑 已清除旧预警 {existing} 条，重新生成...')
+
+    records_all = (HealthRecord.query
+                   .order_by(HealthRecord.record_date).all())
     if not records_all:
         print('  ⚠ 无健康记录，跳过预警生成')
         return
 
-    THRESHOLDS = {
-        'systolic_bp': 140, 'diastolic_bp': 90,
-        'blood_sugar': 7.0, 'spo2': 95, 'heart_rate_high': 100
-    }
+    THRESHOLDS = {'systolic_bp': 140, 'blood_sugar': 7.0, 'spo2': 95}
 
-    warnings_all = []
-    warning_counts = {}  # elderly_id → count
-
+    # ━━━ 第1步：收集所有超阈值记录，按(月份,老人)分组 ━━━
+    # 结构：{(month_key, elderly_id): [(record, candidate_dict), ...]}
+    monthly_candidates = {}
     for rec in records_all:
-        if warning_counts.get(rec.elderly_id, 0) >= 4:
-            continue
+        month_key = rec.record_date.strftime('%Y-%m')
+        eid = rec.elderly_id
+
+        entries = []
+        # 血压
+        if rec.systolic_bp and rec.systolic_bp >= THRESHOLDS['systolic_bp']:
+            sev = 'critical' if rec.systolic_bp >= 160 else 'medium'
+            entries.append({
+                'type': 'high_bp', 'severity': sev,
+                'message': f'收缩压 {rec.systolic_bp} mmHg，超过正常范围，请及时关注！'
+            })
+        # 血糖
+        if rec.blood_sugar and rec.blood_sugar >= THRESHOLDS['blood_sugar']:
+            entries.append({
+                'type': 'high_sugar', 'severity': 'medium',
+                'message': f'空腹血糖 {rec.blood_sugar} mmol/L，偏高，建议复查饮食。'
+            })
+        # 血氧
+        if rec.spo2 and rec.spo2 < THRESHOLDS['spo2']:
+            sev = 'critical' if rec.spo2 < 90 else 'high'
+            entries.append({
+                'type': 'low_spo2', 'severity': sev,
+                'message': f'血氧饱和度 {rec.spo2}%，低于安全阈值，请立即处置！'
+            })
+
+        if entries:
+            key = (month_key, eid)
+            monthly_candidates.setdefault(key, []).extend(
+                [(rec, e) for e in entries]
+            )
+
+    # ━━━ 第2步：每月每人随机抽取 1~2 条记录生成预警 ━━━
+    # 而不是按遍历顺序"先到先得"，避免早期月份吃光配额
+    sampled = []  # [(record, candidate_dict), ...]
+    for (month_key, eid), items in monthly_candidates.items():
+        max_pick = random.choices([1, 1, 1, 2, 2], weights=[3, 3, 2, 1, 1])[0]
+        n = min(max_pick, len(items))
+        sampled.extend(random.sample(items, n))
+
+    # ━━━ 第3步：生成预警，综合因素计算 is_resolved ━━━
+    today = datetime.now().date()
+    warnings_all = []
+    elderly_warning_order = {}  # eid → 已生成序号（第1条、第2条...）
+
+    for rec, cand in sampled:
+        eid = rec.elderly_id
+        elderly_warning_order[eid] = elderly_warning_order.get(eid, 0) + 1
+
         warn_time = rec.record_date + timedelta(
             hours=random.randint(7, 19),
             minutes=random.randint(0, 59)
         )
 
-        if rec.systolic_bp and rec.systolic_bp >= THRESHOLDS['systolic_bp']:
-            sev = 'critical' if rec.systolic_bp >= 160 else 'medium'
-            warnings_all.append(HealthWarning(
-                elderly_id=rec.elderly_id, record_id=rec.id,
-                warning_type='high_bp', severity=sev,
-                message=f'收缩压 {rec.systolic_bp} mmHg，超过正常范围，请及时关注！',
-                is_resolved=random.random() > 0.4,
-                created_at=warn_time,
-            ))
-            warning_counts[rec.elderly_id] = warning_counts.get(rec.elderly_id, 0) + 1
-        if rec.blood_sugar and rec.blood_sugar >= THRESHOLDS['blood_sugar']:
-            if warning_counts.get(rec.elderly_id, 0) < 4:
-                warnings_all.append(HealthWarning(
-                    elderly_id=rec.elderly_id, record_id=rec.id,
-                    warning_type='high_sugar', severity='medium',
-                    message=f'空腹血糖 {rec.blood_sugar} mmol/L，偏高，建议复查饮食。',
-                    is_resolved=random.random() > 0.5,
-                    created_at=warn_time + timedelta(minutes=random.randint(15, 60)),
-                ))
-                warning_counts[rec.elderly_id] = warning_counts.get(rec.elderly_id, 0) + 1
-        if rec.spo2 and rec.spo2 < THRESHOLDS['spo2']:
-            if warning_counts.get(rec.elderly_id, 0) < 4:
-                sev = 'critical' if rec.spo2 < 90 else 'high'
-                warnings_all.append(HealthWarning(
-                    elderly_id=rec.elderly_id, record_id=rec.id,
-                    warning_type='low_spo2', severity=sev,
-                    message=f'血氧饱和度 {rec.spo2}%，低于安全阈值，请立即处置！',
-                    is_resolved=random.random() > 0.3,
-                    created_at=warn_time + timedelta(minutes=random.randint(10, 45)),
-                ))
-                warning_counts[rec.elderly_id] = warning_counts.get(rec.elderly_id, 0) + 1
+        # 综合计算
+        days_ago = (today - warn_time.date()).days
+        chance = _calc_resolve_chance(
+            days_ago=days_ago,
+            severity=cand['severity'],
+            warning_type=cand['type'],
+            freq_rank=elderly_warning_order[eid]
+        )
+
+        is_resolved_now = random.random() < chance
+        resolved_at_val = None
+        if is_resolved_now:
+            resolved_at_val = warn_time + timedelta(days=random.randint(1, 3))
+
+        warnings_all.append(HealthWarning(
+            elderly_id=eid,
+            record_id=rec.id,
+            warning_type=cand['type'],
+            severity=cand['severity'],
+            message=cand['message'],
+            is_resolved=is_resolved_now,
+            created_at=warn_time,
+            resolved_at=resolved_at_val,
+        ))
 
     db.session.add_all(warnings_all)
-    print(f'  ✓ 已生成 {len(warnings_all)} 条预警记录')
+    resolved_cnt = sum(1 for w in warnings_all if w.is_resolved)
+    print(f'  ✓ 已生成 {len(warnings_all)} 条预警（已处理 {resolved_cnt}，'
+          f'未处理 {len(warnings_all)-resolved_cnt}）')
 
 
 def make_knowledge():
@@ -559,6 +638,17 @@ def make_scheduling_tasks():
 def init_database():
     """主初始化函数（支持重复运行，已有数据自动跳过）"""
     with app.app_context():
+        force_records = '--force-records' in sys.argv
+        force_warnings = '--force-warnings' in sys.argv
+
+        # 强制重建时，先删旧数据
+        if force_records:
+            print('🔄 --force-records：准备重建健康记录和预警...')
+            HealthWarning.query.delete()
+            HealthRecord.query.delete()
+            db.session.flush()
+            print('  🗑 已清除旧健康记录和预警')
+
         print('🗄️  正在创建数据库表...')
         db.create_all()
 
@@ -583,8 +673,8 @@ def init_database():
             print('👴 创建老人档案（60人）...')
             elderly_list = make_elderly(regions, doctors, insts, n=60)
 
-            print('📊 生成健康记录（约1800条）...')
-            make_health_records(elderly_list, days=90)
+            print('📊 生成健康记录（约3600条，180天）...')
+            make_health_records(elderly_list, days=180)
 
             print('📚 创建健康知识库...')
             make_knowledge()
@@ -596,6 +686,12 @@ def init_database():
             # 从数据库重新加载老人列表（用于后续家属绑定等）
             elderly_list = Elderly.query.all()
 
+            # --force-records：已有用户但需重建健康记录和预警
+            if force_records:
+                print('📊 --force-records：重建健康记录（180天）...')
+                make_health_records(elderly_list, days=180)
+                force_warnings = True  # 一并重建预警
+
         # ── 调度系统基础数据：始终检查并补录 ─────────────
         print('📋 检查调度系统基础数据...')
         make_service_types()
@@ -604,7 +700,7 @@ def init_database():
 
         # ── 预警数据：始终检查并补录 ───────────────────
         print('🔔 检查预警数据...')
-        make_warnings()
+        make_warnings(force=force_warnings)
 
         # ── 知识库数据：修复source + 补充文章 ──────────
         print('📚 检查知识库数据...')

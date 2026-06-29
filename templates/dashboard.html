@@ -112,12 +112,12 @@
     </div>
   </div>
 
-  <!-- 图表5：预警7日趋势 -->
+  <!-- 图表5：预警月度趋势 -->
   <div class="col-xl-3">
     <div class="chart-card">
       <div class="chart-header">
         <i class="bi bi-activity" style="color:#880E4F;"></i>
-        <h6>近7天预警趋势</h6>
+        <h6>近6月预警趋势</h6>
       </div>
       <div class="chart-body">
         <div id="chart-warning-trend" class="chart-container" style="height:240px;"></div>
@@ -147,7 +147,7 @@
 <div class="chart-card">
   <div class="chart-header">
     <i class="bi bi-list-ul" style="color:#1565C0;"></i>
-    <h6>最新未处理预警</h6>
+    <h6>最新预警列表</h6>
     <a href="{{ url_for('warnings.list_view') }}" class="btn btn-sm btn-outline-primary ms-auto"
        style="font-size:12px;">查看全部</a>
   </div>
@@ -156,7 +156,7 @@
       <thead>
         <tr>
           <th class="ps-4">老人姓名</th><th>预警类型</th>
-          <th>严重程度</th><th>预警内容</th><th>时间</th><th>操作</th>
+          <th>严重程度</th><th>状态</th><th>预警内容</th><th>时间</th><th>操作</th>
         </tr>
       </thead>
       <tbody>
@@ -181,6 +181,13 @@
               {{ {'low':'低','medium':'中','high':'高','critical':'危急'}.get(w.severity, w.severity) }}
             </span>
           </td>
+          <td>
+            {% if w.is_resolved %}
+            <span class="badge rounded-pill" style="background:#E8F5E9;color:#2E7D32;font-size:11px;">已处置</span>
+            {% else %}
+            <span class="badge rounded-pill" style="background:#FFEBEE;color:#C62828;font-size:11px;">待处置</span>
+            {% endif %}
+          </td>
           <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;">
             {{ w.message }}
           </td>
@@ -188,15 +195,21 @@
             {{ w.created_at.strftime('%m-%d %H:%M') if w.created_at else '-' }}
           </td>
           <td>
+            {% if w.is_resolved %}
+            <span style="font-size:11px;color:#888;">
+              {{ w.resolved_at.strftime('%m-%d') if w.resolved_at else '已处置' }}
+            </span>
+            {% else %}
             <button class="btn btn-sm btn-outline-success"
                     style="font-size:11px;padding:2px 10px;"
                     onclick="resolveWarning({{ w.id }}, this)">
               处置
             </button>
+            {% endif %}
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="6" class="text-center py-4 text-muted">暂无未处理预警</td></tr>
+        <tr><td colspan="7" class="text-center py-4 text-muted">暂无预警记录</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -207,8 +220,9 @@
 {% block scripts %}
 <script>
 // ══ ECharts 可视化（知识点5）══════════════════════════════════
-const warningDates = {{ recent_warnings | map(attribute='date') | list | tojson }};
-const warningCounts = {{ recent_warnings | map(attribute='count') | list | tojson }};
+const warningMonths = {{ months | tojson }};
+const unresolvedData = {{ unresolved_counts | tojson }};
+const resolvedData   = {{ resolved_counts | tojson }};
 
 // ① 健康趋势折线图（异步加载）
 fetch('/api/chart/health-trend')
@@ -343,23 +357,29 @@ fetch('/api/chart/age-distribution')
     .catch(function(err){console.error('[预警] 失败:',err);container.innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#e53935;font-size:12px;">加载失败:'+err.message+'</div>';});
 })();
 
-// ⑤ 近7天预警趋势迷你折线
+// ⑤ 近6月预警趋势（堆叠柱状图：已处理/未处理）
 (function() {
   const chart = echarts.init(document.getElementById('chart-warning-trend'));
   chart.setOption({
-    tooltip: { trigger: 'axis' },
-    grid: { top: 10, right: 10, bottom: 24, left: 36 },
-    xAxis: { type: 'category', data: warningDates,
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    legend: { data: ['未处理', '已处理'], bottom: 0,
+              textStyle: { fontSize: 10 }, itemWidth: 12, itemHeight: 8 },
+    grid: { top: 8, right: 10, bottom: 32, left: 36 },
+    xAxis: { type: 'category', data: warningMonths,
              axisLabel: { fontSize: 10 } },
     yAxis: { type: 'value', minInterval: 1, axisLabel: { fontSize: 10 } },
-    series: [{
-      type: 'line', smooth: true, data: warningCounts,
-      symbol: 'circle', symbolSize: 6,
-      lineStyle: { color: '#E91E63', width: 2 },
-      itemStyle: { color: '#E91E63' },
-      areaStyle: { color: { type:'linear', x:0,y:0,x2:0,y2:1,
-        colorStops:[{offset:0,color:'rgba(233,30,99,.25)'},{offset:1,color:'rgba(233,30,99,.02)'}]}}
-    }]
+    series: [
+      {
+        name: '未处理', type: 'bar', stack: 'total',
+        data: unresolvedData, barWidth: '45%',
+        itemStyle: { color: '#F44336', borderRadius: [4, 4, 0, 0] }
+      },
+      {
+        name: '已处理', type: 'bar', stack: 'total',
+        data: resolvedData,
+        itemStyle: { color: '#66BB6A', borderRadius: [4, 4, 0, 0] }
+      }
+    ]
   });
   window.addEventListener('resize', () => chart.resize());
 })();

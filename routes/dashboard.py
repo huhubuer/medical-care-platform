@@ -24,20 +24,35 @@ def index():
     ).count()
     institution_count = MedicalInstitution.query.count()
 
-    # 近7天未解决预警趋势
-    recent_warnings = []
-    for i in range(6, -1, -1):
-        day = datetime.now() - timedelta(days=i)
-        cnt = HealthWarning.query.filter(
-            func.date(HealthWarning.created_at) == day.date()
-        ).count()
-        recent_warnings.append({'date': day.strftime('%m-%d'), 'count': cnt})
+    # 近6月预警趋势（按月统计，区分已处理/未处理）
+    from datetime import datetime as dt
+    six_months_ago = dt.now() - timedelta(days=183)
+    rows = (HealthWarning.query
+            .with_entities(
+                func.strftime('%Y-%m', HealthWarning.created_at).label('ym'),
+                HealthWarning.is_resolved,
+                func.count(HealthWarning.id).label('cnt'))
+            .filter(HealthWarning.created_at >= six_months_ago)
+            .group_by(func.strftime('%Y-%m', HealthWarning.created_at), HealthWarning.is_resolved)
+            .order_by('ym')
+            .all())
+
+    monthly_data = {}
+    for ym, resolved, cnt in rows:
+        label = f'{int(ym[5:7])}月'  # 2026-04 → 4月
+        if label not in monthly_data:
+            monthly_data[label] = {'未处理': 0, '已处理': 0}
+        key = '已处理' if resolved else '未处理'
+        monthly_data[label][key] = cnt
+    
+    months = list(monthly_data.keys())
+    unresolved_counts = [monthly_data[m]['未处理'] for m in months]
+    resolved_counts = [monthly_data[m]['已处理'] for m in months]
 
     latest_warnings = (
         HealthWarning.query
-        .filter_by(is_resolved=False)
         .order_by(desc(HealthWarning.created_at))
-        .limit(10).all()
+        .limit(12).all()
     )
 
     return render_template('dashboard.html',
@@ -45,5 +60,7 @@ def index():
                            warning_count=warning_count,
                            today_records=today_records,
                            institution_count=institution_count,
-                           recent_warnings=recent_warnings,
+                           months=months,
+                           unresolved_counts=unresolved_counts,
+                           resolved_counts=resolved_counts,
                            latest_warnings=latest_warnings)
