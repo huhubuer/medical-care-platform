@@ -1,195 +1,324 @@
 {% extends "base.html" %}
-{% block title %}Spark计算任务 - 智慧医养平台{% endblock %}
-{% block page_title %}Spark 分布式计算任务{% endblock %}
+{% block title %}智能分析中心 - 智慧医养平台{% endblock %}
+{% block page_title %}智能分析中心{% endblock %}
 
 {% block content %}
-<!-- 状态概览 -->
+
+{% if analysis.error and not analysis.summary %}
+{# ── 错误提示 ───────────────────────────────── #}
+<div class="row g-3 mb-4">
+  <div class="col-12">
+    <div class="chart-card" style="background:#FFF3E0;border-left:4px solid #E65100;">
+      <div class="p-4">
+        <i class="bi bi-exclamation-triangle-fill" style="color:#E65100;font-size:24px;"></i>
+        <strong style="color:#E65100;"> 分析引擎异常</strong>
+        <p class="mt-2 mb-0 text-muted" style="font-size:13px;">{{ analysis.error }}</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# ── 顶部统计卡片 ───────────────────────────── #}
 <div class="row g-3 mb-4">
   <div class="col-xl-3 col-sm-6">
     <div class="stat-card">
       <div class="icon-box" style="background:#E3F2FD;">
-        <i class="bi bi-lightning-charge-fill" style="color:#1565C0;"></i>
+        <i class="bi bi-database-fill" style="color:#1565C0;"></i>
       </div>
       <div>
-        <div class="stat-value" style="color:#1565C0;">4</div>
-        <div class="stat-label">已部署作业</div>
+        <div class="stat-value" style="color:#1565C0;">
+          {{ analysis.summary.total_records if analysis.summary else '-' }}
+        </div>
+        <div class="stat-label">健康记录总数</div>
       </div>
     </div>
   </div>
   <div class="col-xl-3 col-sm-6">
     <div class="stat-card">
       <div class="icon-box" style="background:#E8F5E9;">
-        <i class="bi bi-check-circle-fill" style="color:#2E7D32;"></i>
+        <i class="bi bi-people-fill" style="color:#2E7D32;"></i>
       </div>
       <div>
-        <div class="stat-value" style="color:#2E7D32;">4/4</div>
-        <div class="stat-label">最近运行成功</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-xl-3 col-sm-6">
-    <div class="stat-card">
-      <div class="icon-box" style="background:#F3E5F5;">
-        <i class="bi bi-cpu-fill" style="color:#6A1B9A;"></i>
-      </div>
-      <div>
-        <div class="stat-value" style="color:#6A1B9A;">1</div>
-        <div class="stat-label">Spark Master</div>
+        <div class="stat-value" style="color:#2E7D32;">
+          {{ analysis.summary.total_elderly if analysis.summary else '-' }}
+        </div>
+        <div class="stat-label">纳入分析老人</div>
       </div>
     </div>
   </div>
   <div class="col-xl-3 col-sm-6">
     <div class="stat-card">
       <div class="icon-box" style="background:#FFF3E0;">
-        <i class="bi bi-diagram-3-fill" style="color:#E65100;"></i>
+        <i class="bi bi-exclamation-triangle-fill" style="color:#E65100;"></i>
       </div>
       <div>
-        <div class="stat-value" style="color:#E65100;">1</div>
-        <div class="stat-label">Spark Worker</div>
+        <div class="stat-value" style="color:#E65100;">
+          {{ analysis.summary.total_warnings if analysis.summary else '-' }}
+        </div>
+        <div class="stat-label">预警总数</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-sm-6">
+    <div class="stat-card">
+      <div class="icon-box" style="background:#F3E5F5;">
+        <i class="bi bi-graph-up-arrow" style="color:#6A1B9A;"></i>
+      </div>
+      <div>
+        <div class="stat-value" style="color:#6A1B9A;">
+          {% if analysis.summary and analysis.summary.monthly_change is defined %}
+            {{ analysis.summary.monthly_change }}%
+          {% else %}-{% endif %}
+        </div>
+        <div class="stat-label">
+          {{ analysis.summary.current_month if analysis.summary else '' }} 环比变化
+        </div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- 四个 Spark 作业卡片 -->
+{# ── 分析一：健康指标月度趋势 ────────────────── #}
 <div class="row g-3 mb-4">
-  <!-- 作业1：健康趋势分析 -->
-  <div class="col-xl-6">
+  <div class="col-xl-8">
     <div class="chart-card">
       <div class="chart-header">
         <i class="bi bi-graph-up-arrow" style="color:#1565C0;"></i>
-        <h6>作业一：健康趋势分析</h6>
-        <span class="badge bg-primary ms-auto" style="font-size:10px;">DataFrame API</span>
+        <h6>分析一：健康指标月度趋势</h6>
+        <span class="badge ms-auto" style="background:#E3F2FD;color:#1565C0;font-size:10px;">pandas</span>
       </div>
-      <div class="p-4" style="font-size:13px;line-height:2;color:#555;">
-        <div><strong>功能</strong>：分析全平台近90天健康趋势</div>
-        <div><strong>技术</strong>：Spark DataFrame — filter/groupBy/agg/orderBy</div>
-        <div>✅ 按日期统计各指标均值</div>
-        <div>✅ 年龄组健康分析</div>
-        <div>✅ 高风险人群识别</div>
-        <div>✅ 结果保存 CSV</div>
-        <hr>
-        <code style="font-size:11px;background:#f5f5f5;padding:4px 8px;border-radius:4px;">
-          spark-submit --master spark://hadoop01:7077 health_analysis.py
-        </code>
+      <div class="p-3">
+        <div id="trendChart" style="width:100%;height:360px;"></div>
       </div>
     </div>
   </div>
-
-  <!-- 作业2：批量健康报告 -->
-  <div class="col-xl-6">
-    <div class="chart-card">
+  <div class="col-xl-4">
+    <div class="chart-card h-100">
       <div class="chart-header">
-        <i class="bi bi-file-earmark-bar-graph" style="color:#2E7D32;"></i>
-        <h6>作业二：批量健康报告</h6>
-        <span class="badge bg-success ms-auto" style="font-size:10px;">RDD API</span>
+        <i class="bi bi-info-circle" style="color:#455A64;"></i>
+        <h6>指标说明</h6>
       </div>
-      <div class="p-4" style="font-size:13px;line-height:2;color:#555;">
-        <div><strong>功能</strong>：批量处理历史健康数据生成月度报告</div>
-        <div><strong>技术</strong>：Spark RDD — map/filter/groupByKey/reduceByKey</div>
-        <div>✅ RDD 并行化（1000条分4区）</div>
-        <div>✅ 高风险记录过滤</div>
-        <div>✅ 按月分组聚合</div>
-        <div>✅ WordCount 类比：慢病关键词词频</div>
+      <div class="p-3" style="font-size:13px;color:#555;line-height:2.2;">
+        <div><strong>方法</strong>：pandas <code>groupby('month').mean()</code></div>
         <hr>
-        <code style="font-size:11px;background:#f5f5f5;padding:4px 8px;border-radius:4px;">
-          spark-submit --master spark://hadoop01:7077 health_analysis.py
-        </code>
+        <div>🔵 <strong>收缩压</strong>：<140 mmHg 正常</div>
+        <div>🟢 <strong>血糖</strong>：<7.0 mmol/L 正常</div>
+        <div>🟠 <strong>血氧</strong>：≥95% 正常</div>
+        <hr>
+        <div style="font-size:11px;color:#999;">数据周期：近6个月真实记录</div>
+        {% if analysis.summary %}
+        <div class="mt-2">
+          <span class="badge bg-danger" style="font-size:10px;">高血压 {{ analysis.summary.bp_high_rate }}%</span>
+          <span class="badge bg-warning" style="font-size:10px;">高血糖 {{ analysis.summary.sugar_high_rate }}%</span>
+          <span class="badge bg-info" style="font-size:10px;">低血氧 {{ analysis.summary.spo2_low_rate }}%</span>
+        </div>
+        {% endif %}
       </div>
     </div>
   </div>
 </div>
 
+{# ── 分析二：KMeans 风险聚类 ────────────────── #}
 <div class="row g-3 mb-4">
-  <!-- 作业3：MLlib 聚类 -->
-  <div class="col-xl-6">
+  <div class="col-xl-7">
     <div class="chart-card">
       <div class="chart-header">
         <i class="bi bi-diagram-2" style="color:#6A1B9A;"></i>
-        <h6>作业三：KMeans 健康聚类</h6>
-        <span class="badge bg-purple ms-auto" style="font-size:10px;background:#6A1B9A;">MLlib</span>
+        <h6>分析二：KMeans 老人风险聚类</h6>
+        <span class="badge ms-auto" style="background:#F3E5F5;color:#6A1B9A;font-size:10px;">sklearn</span>
       </div>
-      <div class="p-4" style="font-size:13px;line-height:2;color:#555;">
-        <div><strong>功能</strong>：对老人健康数据聚类分析</div>
-        <div><strong>技术</strong>：Spark MLlib KMeans + Pipeline</div>
-        <div>✅ 5维特征向量化</div>
-        <div>✅ StandardScaler 标准化</div>
-        <div>✅ K=4 聚类（健康/轻度/中度/高危）</div>
-        <div>✅ 聚类统计：平均血压、血糖、血氧</div>
-        <hr>
-        <code style="font-size:11px;background:#f5f5f5;padding:4px 8px;border-radius:4px;">
-          spark-submit --master spark://hadoop01:7077 health_analysis.py
-        </code>
+      <div class="p-3">
+        <div id="clusterChart" style="width:100%;height:360px;"></div>
       </div>
     </div>
   </div>
+  <div class="col-xl-5">
+    <div class="chart-card h-100">
+      <div class="chart-header">
+        <i class="bi bi-bar-chart-fill" style="color:#2E7D32;"></i>
+        <h6>聚类统计</h6>
+      </div>
+      <div class="p-3">
+        {% if analysis.cluster and analysis.cluster.summary %}
+        <table class="table table-sm mb-0" style="font-size:12px;">
+          <thead>
+            <tr><th>风险等级</th><th>人数</th><th>平均收缩压</th><th>平均血糖</th><th>平均血氧</th></tr>
+          </thead>
+          <tbody>
+            {% for s in analysis.cluster.summary %}
+            <tr>
+              <td>
+                <span class="badge" style="background:{% if loop.index==1 %}#E8F5E9;color:#2E7D32{% elif loop.index==2 %}#FFF3E0;color:#E65100{% else %}#FFEBEE;color:#C62828{% endif %};">
+                  {{ s.name }}
+                </span>
+              </td>
+              <td><strong>{{ s.count }}</strong></td>
+              <td>{{ s.bp_avg }}</td>
+              <td>{{ s.sugar_avg }}</td>
+              <td>{{ s.spo2_avg }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <hr>
+        <div style="font-size:11px;color:#999;">
+          <strong>技术</strong>：sklearn KMeans + StandardScaler<br>
+          特征维度：年龄、收缩压、血糖、血氧、BMI（5维）<br>
+          聚类数：K = {{ analysis.cluster.labels|length if analysis.cluster else 3 }}
+        </div>
+        {% else %}
+        <div class="text-muted" style="font-size:13px;">聚类数据不足，需至少3位老人有完整记录</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
 
-  <!-- 作业4：MLlib 回归 -->
+{# ── 分析三：血压回归预测 ───────────────────── #}
+<div class="row g-3 mb-4">
   <div class="col-xl-6">
     <div class="chart-card">
       <div class="chart-header">
         <i class="bi bi-cpu" style="color:#E65100;"></i>
-        <h6>作业四：回归分析（三种模型对比）</h6>
-        <span class="badge bg-warning ms-auto" style="font-size:10px;">MLlib Regression</span>
+        <h6>分析三：收缩压回归预测 — 模型对比</h6>
+        <span class="badge ms-auto" style="background:#FFF3E0;color:#E65100;font-size:10px;">sklearn</span>
       </div>
-      <div class="p-4" style="font-size:13px;line-height:2;color:#555;">
-        <div><strong>功能</strong>：预测老人血压/血糖水平</div>
-        <div><strong>技术</strong>：线性回归 / 随机森林 / GBT 梯度提升树</div>
-        <hr>
-        <table class="table table-sm" style="font-size:12px;">
-          <thead><tr><th>模型</th><th>RMSE</th><th>R²</th><th>评价</th></tr></thead>
+      <div class="p-3">
+        {% if analysis.regression and analysis.regression.models %}
+        <table class="table table-sm" style="font-size:13px;">
+          <thead>
+            <tr><th>模型</th><th>RMSE (越小越好)</th><th>R² (越接近1越好)</th><th>评级</th></tr>
+          </thead>
           <tbody>
+            {% for m in analysis.regression.models %}
             <tr>
-              <td><strong>线性回归</strong></td>
-              <td>21.83</td>
-              <td>0.4218</td>
-              <td><span class="badge bg-warning">中等</span></td>
+              <td><strong>{{ m.name }}</strong></td>
+              <td>{{ m.rmse }}</td>
+              <td style="font-weight:600;color:{% if m.r2 > 0.7 %}#2E7D32{% elif m.r2 > 0.4 %}#E65100{% else %}#C62828{% endif %};">{{ m.r2 }}</td>
+              <td>{{ m.rating }}</td>
             </tr>
-            <tr>
-              <td><strong>GBT 梯度提升树</strong></td>
-              <td>3.34</td>
-              <td style="color:#2E7D32;font-weight:700;">0.9863</td>
-              <td><span class="badge bg-success">最优</span></td>
-            </tr>
+            {% endfor %}
           </tbody>
         </table>
-        <div class="text-muted mt-2" style="font-size:11px;">
-          ✅ GBT 效果最佳，R² = 0.9863，已保存结果至 HDFS
+        <div style="font-size:11px;color:#999;">
+          特征：{{ analysis.regression.features_used|join(', ') }}<br>
+          样本：{{ analysis.regression.sample_size }} 条 | {{ analysis.regression.note }}
         </div>
+        {% else %}
+        <div class="text-muted" style="font-size:13px;">{{ analysis.regression.note or '回归数据不足' }}</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="chart-card">
+      <div class="chart-header">
+        <i class="bi bi-bar-chart-steps" style="color:#2E7D32;"></i>
+        <h6>特征重要性（随机森林）</h6>
+        <span class="badge ms-auto" style="background:#E8F5E9;color:#2E7D32;font-size:10px;">feature_importances_</span>
+      </div>
+      <div class="p-3">
+        {% if analysis.regression and analysis.regression.importances %}
+        <div id="importanceChart" style="width:100%;height:300px;"></div>
+        {% else %}
+        <div class="text-muted py-5 text-center" style="font-size:13px;">
+          <i class="bi bi-info-circle"></i> 模型训练数据不足（需 ≥30 条完整记录）
+        </div>
+        {% endif %}
       </div>
     </div>
   </div>
 </div>
 
-<!-- 运行指南 -->
-<div class="row g-3">
-  <div class="col-12">
-    <div class="chart-card">
-      <div class="chart-header">
-        <i class="bi bi-terminal-fill" style="color:#37474F;"></i>
-        <h6>运行方式（在 Linux VM 终端执行）</h6>
-      </div>
-      <div class="p-4">
-        <div class="mb-3" style="font-size:13px;color:#555;">
-          <div><strong>Standalone 模式</strong>（推荐 — 已配置）</div>
-          <code style="font-size:12px;background:#f5f5f5;display:block;padding:10px;border-radius:6px;margin-top:8px;">
-            cd ~/medical-care-platform<br>
-            spark-submit --master spark://hadoop01:7077 --deploy-mode client spark_jobs/health_analysis.py
-          </code>
-        </div>
-        <div style="font-size:13px;color:#555;">
-          <div><strong>YARN 集群模式</strong>（生产环境）</div>
-          <code style="font-size:12px;background:#f5f5f5;display:block;padding:10px;border-radius:6px;margin-top:8px;">
-            spark-submit --master yarn --deploy-mode cluster \
-              --num-executors 3 --executor-memory 2g \
-              spark_jobs/health_analysis.py
-          </code>
-        </div>
-        <div class="mt-3" style="font-size:12px;color:#999;">
-          💡 Spark Master UI 地址：<a href="http://192.168.31.100:8080" target="_blank">http://192.168.31.100:8080</a>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  // ═══ 趋势图（3条折线） ════════════════════════════
+  {% if analysis.trend and analysis.trend.months %}
+  echarts.init(document.getElementById('trendChart')).setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['收缩压 (mmHg)','血糖 (mmol/L)','血氧 (%)'], top: 5 },
+    grid: { left: 60, right: 30, top: 50, bottom: 30 },
+    xAxis: { type: 'category', data: {{ analysis.trend.months | tojson }}, boundaryGap: false },
+    yAxis: [
+      { type: 'value', name: 'mmHg / %', min: 60 },
+      { type: 'value', name: 'mmol/L', min: 3 }
+    ],
+    series: [
+      {
+        name: '收缩压 (mmHg)', type: 'line', data: {{ analysis.trend.bp | tojson }},
+        lineStyle: { color: '#1565C0', width: 2.5 },
+        itemStyle: { color: '#1565C0' }, symbolSize: 7,
+        markLine: { silent: true, data: [{ yAxis: 140, label: { formatter: '阈值140' }, lineStyle: { color: '#C62828', type: 'dashed' } }] }
+      },
+      {
+        name: '血氧 (%)', type: 'line', data: {{ analysis.trend.spo2 | tojson }},
+        lineStyle: { color: '#E65100', width: 2.5 },
+        itemStyle: { color: '#E65100' }, symbolSize: 7,
+        markLine: { silent: true, data: [{ yAxis: 95, label: { formatter: '阈值95' }, lineStyle: { color: '#C62828', type: 'dashed' } }] }
+      },
+      {
+        name: '血糖 (mmol/L)', type: 'line', yAxisIndex: 1, data: {{ analysis.trend.sugar | tojson }},
+        lineStyle: { color: '#2E7D32', width: 2.5 },
+        itemStyle: { color: '#2E7D32' }, symbolSize: 7,
+        markLine: { silent: true, data: [{ yAxis: 7, label: { formatter: '阈值7' }, lineStyle: { color: '#C62828', type: 'dashed' } }] }
+      }
+    ]
+  });
+  {% endif %}
+
+  // ═══ 聚类散点图 ═══════════════════════════════════
+  {% if analysis.cluster and analysis.cluster.scatter %}
+  var scatterData = {{ analysis.cluster.scatter | tojson }};
+  var clusterColors = ['#2E7D32','#EF6C00','#C62828'];
+  var seriesData = {};
+  scatterData.forEach(function(p){
+    if (!seriesData[p.cluster]) seriesData[p.cluster] = [];
+    seriesData[p.cluster].push([p.x, p.y, p.name]);
+  });
+  var seriesArr = [];
+  var labels = {{ analysis.cluster.labels | tojson }};
+  Object.keys(seriesData).sort().forEach(function(k, idx){
+    seriesArr.push({
+      name: labels[k]||('类'+(+k+1)),
+      type: 'scatter',
+      data: seriesData[k],
+      symbolSize: 10,
+      itemStyle: { color: clusterColors[k]||'#78909C' }
+    });
+  });
+  echarts.init(document.getElementById('clusterChart')).setOption({
+    tooltip: { trigger: 'item', formatter: function(p){ return p.value[2]+'<br/>收缩压: '+p.value[0]+'<br/>血糖: '+p.value[1]; } },
+    legend: { data: labels, top: 5 },
+    grid: { left: 70, right: 30, top: 45, bottom: 40 },
+    xAxis: { type: 'value', name: '收缩压 (mmHg)', nameLocation: 'center', nameGap: 28 },
+    yAxis: { type: 'value', name: '血糖 (mmol/L)', nameLocation: 'center', nameGap: 40 },
+    series: seriesArr
+  });
+  {% endif %}
+
+  // ═══ 特征重要性 横向柱状 ══════════════════════════
+  {% if analysis.regression and analysis.regression.importances %}
+  var impData = {{ analysis.regression.importances | tojson }};
+  echarts.init(document.getElementById('importanceChart')).setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 120, right: 50, top: 10, bottom: 20 },
+    xAxis: { type: 'value', name: '重要性', min: 0, max: 1 },
+    yAxis: { type: 'category', data: impData.map(function(d){ return d.feature; }) },
+    series: [{
+      type: 'bar', data: impData.map(function(d){ return d.value; }),
+      itemStyle: { borderRadius: [0,5,5,0] },
+      color: new echarts.graphic.LinearGradient(0,0,1,0,[
+        { offset: 0, color: '#1B5E20' }, { offset: 1, color: '#66BB6A' }
+      ]),
+      label: { show: true, position: 'right', formatter: function(p){ return (p.value*100).toFixed(1)+'%'; } }
+    }]
+  });
+  {% endif %}
+
+})();
+</script>
 {% endblock %}

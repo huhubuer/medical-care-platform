@@ -182,13 +182,13 @@
   </a>
 
   <div class="nav-section-label">大数据层</div>
-  <a class="nav-link {% if request.endpoint=='analysis.hdfs_status' %}active{% endif %} text-opacity-100"
-     href="{{ url_for('analysis.hdfs_status') }}">
-    <i class="bi bi-hdd-stack-fill"></i> HDFS存储状态
+  <a class="nav-link {% if request.endpoint=='analysis.db_storage' %}active{% endif %} text-opacity-100"
+     href="{{ url_for('analysis.db_storage') }}">
+    <i class="bi bi-database-fill-gear"></i> 数据库存储统计
   </a>
-  <a class="nav-link {% if request.endpoint=='analysis.spark_status' %}active{% endif %} text-opacity-100"
-     href="{{ url_for('analysis.spark_status') }}">
-    <i class="bi bi-lightning-charge-fill"></i> Spark计算任务
+  <a class="nav-link {% if request.endpoint=='analysis.smart_analysis' %}active{% endif %} text-opacity-100"
+     href="{{ url_for('analysis.smart_analysis') }}">
+    <i class="bi bi-cpu-fill"></i> 智能分析中心
   </a>
 
   <div class="nav-section-label">决策调度</div>
