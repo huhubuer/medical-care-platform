@@ -179,6 +179,10 @@ def crawl_article_detail(article: Dict) -> Optional[Dict]:
         'div.tags', 'div.share', 'div[class*="tags"]', 'div[class*="share"]',
         'div.copyright', 'div[class*="copyright"]', 'div[class*="declaration"]',
         'span.readall', 'a.readall',
+        'div.expert', 'div[class*="expert"]', 'div[class*="ask"]', 'div[class*="qa"]',
+        'div[class*="consult"]', 'div[class*="answer"]', 'div[class*="zixun"]',
+        'div[class*="news-list"]', 'ul[class*="news"]', 'div[class*="recommend-list"]',
+        'div[class*="right-"]', 'div[class*="extra"]', 'div[class*="append"]',
     ]
     for sel in junk_selectors:
         for tag in soup.select(sel):
@@ -202,9 +206,10 @@ def crawl_article_detail(article: Dict) -> Optional[Dict]:
     # ── 清洗正文：过滤残留的非文章行 ──
     junk_markers = [
         '相关文章', '相关推荐', '推荐阅读', '猜你喜欢', '精彩推荐',
-        '热门文章', '热门推荐', '最新文章', '为您推荐', '大家在看',
+        '热门文章', '热门推荐', '最新文章', '最新资讯', '为您推荐', '大家在看',
         '延伸阅读', '你可能喜欢', '更多推荐', '广告', '推广',
-        '医院推荐', '医生推荐', '专家推荐', '在线咨询', '在线问诊',
+        '医院推荐', '医生推荐', '专家推荐', '专家答疑', '专家在线', '专家咨询',
+        '在线咨询', '在线问诊', '在线问答', '在线答疑',
         '预约挂号', '咨询电话', '免费咨询', '立即咨询',
         '上一篇：', '下一篇：', '下一篇', '上一篇',
         '相关新闻', '热点新闻', '今日热文',
@@ -212,9 +217,9 @@ def crawl_article_detail(article: Dict) -> Optional[Dict]:
         'Copyright', '版权所有',
         '分享到', '转发', '收藏',
         '阅读全文', '展开全文',
-        '参考资料', '参考文献',
         '【推荐】', '（推荐）',
         '相关问答', '相关专题',
+        '问：',  # 问答残留开头
     ]
     lines = content.split('\n')
     cleaned_lines = []
