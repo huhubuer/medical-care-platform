@@ -67,8 +67,17 @@ def detail(eid):
 @login_required
 def download_report(eid):
     """下载个人健康报告 PDF"""
-    from data_processing.health_processor import ReportExporter
-    from ml_models.health_predictor import predict_risk
+    try:
+        from data_processing.health_processor import ReportExporter
+        from ml_models.health_predictor import predict_risk
+    except ImportError as e:
+        msg = (f'<div style="padding:40px;text-align:center;color:#e53935;">'
+               f'<h3>⚠ 缺少依赖包</h3>'
+               f'<p>请在终端运行以下命令安装：</p>'
+               f'<pre style="background:#f5f5f5;padding:12px;border-radius:6px;display:inline-block;">'
+               f'pip install reportlab numpy pandas matplotlib openpyxl</pre>'
+               f'<br><br><small>详细错误：{e}</small></div>')
+        return msg, 500
 
     elderly = Elderly.query.get_or_404(eid)
     records = elderly.health_records.limit(30).all()
