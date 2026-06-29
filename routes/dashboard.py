@@ -1,7 +1,7 @@
 """
 Dashboard blueprint - 主仪表盘页面
 """
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from flask import Blueprint, render_template
 from flask_login import login_required
@@ -27,14 +27,15 @@ def index():
     institution_count = MedicalInstitution.query.count()
 
     # 近6月预警趋势（按月统计，区分已处理/未处理）
+    # 从今年1月开始，避免12月数据因天数不足而差距过大
     from datetime import datetime as dt
-    six_months_ago = dt.now() - timedelta(days=183)
+    start_date = dt(dt.now().year, 1, 1)
     rows = (HealthWarning.query
             .with_entities(
                 func.strftime('%Y-%m', HealthWarning.created_at).label('ym'),
                 HealthWarning.is_resolved,
                 func.count(HealthWarning.id).label('cnt'))
-            .filter(HealthWarning.created_at >= six_months_ago)
+            .filter(HealthWarning.created_at >= start_date)
             .group_by(func.strftime('%Y-%m', HealthWarning.created_at), HealthWarning.is_resolved)
             .order_by('ym')
             .all())
