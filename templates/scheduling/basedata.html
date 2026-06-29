@@ -1,0 +1,121 @@
+{# templates/scheduling/basedata.html #}
+{% extends 'base.html' %}
+{% block title %}基础数据管理 - 智慧医养平台{% endblock %}
+{% block page_title %}<i class="bi bi-database-gear"></i> 基础数据管理{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-primary btn-sm" onclick="showAddModal()">
+  <i class="bi bi-plus-lg"></i> 新增服务类型
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <!-- 服务类型管理 -->
+  <div class="col-md-8">
+    <div class="chart-card">
+      <div class="chart-header">
+        <h6><i class="bi bi-tags-fill"></i> 服务类型列表</h6>
+        <span class="badge bg-primary ms-auto">{{ service_types|length }} 项</span>
+      </div>
+      <div class="chart-body p-0">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr><th>ID</th><th>名称</th><th>分类</th><th>预估时长</th><th>状态</th><th>操作</th></tr>
+          </thead>
+          <tbody>
+            {% for st in service_types %}
+            <tr>
+              <td>{{ st.id }}</td>
+              <td><strong>{{ st.name }}</strong></td>
+              <td><span class="badge bg-info bg-opacity-10 text-info">{{ st.category }}</span></td>
+              <td>{{ st.estimated_duration }} 分钟</td>
+              <td>
+                {% if st.is_active %}
+                  <span class="badge bg-success">启用</span>
+                {% else %}
+                  <span class="badge bg-secondary">停用</span>
+                {% endif %}
+              </td>
+              <td>
+                <button class="btn btn-sm btn-outline-{% if st.is_active %}warning{% else %}success{% endif %}"
+                        onclick="location.href='{{ url_for('scheduling.basedata_service_type_toggle', sid=st.id) }}'">
+                  <i class="bi bi-{% if st.is_active %}pause-circle{% else %}check-circle{% endif %}"></i>
+                  {% if st.is_active %}停用{% else %}启用{% endif %}
+                </button>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-muted py-4">暂无服务类型，请先添加</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 说明面板 -->
+  <div class="col-md-4">
+    <div class="chart-card">
+      <div class="chart-header"><h6><i class="bi bi-info-circle"></i> 说明</h6></div>
+      <div class="chart-body" style="font-size:13px;line-height:1.8;">
+        <p><strong>服务类型</strong>是调度系统的基础数据，用于：</p>
+        <ul class="mb-2">
+          <li>创建工单时选择服务内容</li>
+          <li>调度模型匹配服务商时参考</li>
+          <li>统计各类服务的工单量</li>
+        </ul>
+        <hr>
+        <p><strong>分类说明：</strong></p>
+        <ul class="mb-0">
+          <li>生活照料：助浴、助餐、助洁等</li>
+          <li>医疗护理：助医、陪诊、康复等</li>
+          <li>精神慰藉：陪伴、心理疏导等</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 新增服务类型弹窗 -->
+<div class="modal fade" id="addModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('scheduling.basedata_service_type_add') }}">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-plus-lg"></i> 新增服务类型</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label">名称 <span class="text-danger">*</span></label>
+            <input type="text" name="name" class="form-control form-control-sm" placeholder="如：助浴" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">分类</label>
+            <select name="category" class="form-select form-select-sm">
+              <option>生活照料</option>
+              <option>医疗护理</option>
+              <option>精神慰藉</option>
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">预估时长（分钟）</label>
+            <input type="number" name="estimated_duration" class="form-control form-control-sm" value="60" min="10" max="480">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-primary btn-sm">确认添加</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showAddModal() { new bootstrap.Modal(document.getElementById('addModal')).show(); }
+</script>
+{% endblock %}

@@ -1,0 +1,246 @@
+{# templates/scheduling/tasks_list.html #}
+{% extends 'base.html' %}
+{% block title %}调度任务管理 - 智慧医养平台{% endblock %}
+{% block page_title %}<i class="bi bi-clipboard2-data"></i> 调度任务管理{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-primary btn-sm" onclick="showCreateModal()">
+  <i class="bi bi-plus-lg"></i> 新建工单
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- 筛选工具栏 -->
+<div class="page-toolbar">
+  <form class="d-flex gap-2 align-items-center flex-wrap" method="get" action="{{ url_for('scheduling.tasks_list') }}">
+    <select name="status" class="form-select form-select-sm" style="width:130px;">
+      <option value="">全部状态</option>
+      <option value="pending" {% if status=='pending' %}selected{% endif %}>待派单</option>
+      <option value="assigned" {% if status=='assigned' %}selected{% endif %}>已派单</option>
+      <option value="in_progress" {% if status=='in_progress' %}selected{% endif %}>进行中</option>
+      <option value="completed" {% if status=='completed' %}selected{% endif %}>已完成</option>
+      <option value="cancelled" {% if status=='cancelled' %}selected{% endif %}>已取消</option>
+    </select>
+    <input type="text" name="keyword" class="form-control form-control-sm" placeholder="搜索老人姓名..." value="{{ keyword }}"
+           style="width:160px;">
+    <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-search"></i> 搜索</button>
+    <a href="{{ url_for('scheduling.tasks_list') }}" class="btn btn-sm btn-outline-secondary">重置</a>
+  </form>
+</div>
+
+<!-- 统计卡片 -->
+<div class="row g-3 mb-3">
+  {% set colors = {'pending':'warning','assigned':'info','in_progress':'primary','completed':'success','cancelled':'secondary'} %}
+  {% for s, label in [('pending','待派单'),('assigned','已派单'),('in_progress','进行中'),('completed','已完成'),('cancelled','已取消')] %}
+  <div class="col-md-2">
+    <div class="stat-card" style="padding:14px 16px;">
+      <div class="icon-box bg-{{ colors[s] }} bg-opacity-10 text-{{ colors[s] }}">
+        <i class="bi bi-{% if s=='pending' %}clock{% elif s=='assigned' %}send{% elif s=='in_progress' %}play-circle{% elif s=='completed' %}check-circle{% else %}x-circle{% endif %}"></i>
+      </div>
+      <div>
+        <div class="stat-value">{{ status_dist.get(s, 0) }}</div>
+        <div class="stat-label">{{ label }}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- 工单表格 -->
+<div class="chart-card">
+  <div class="chart-body p-0">
+    <table class="table table-hover mb-0">
+      <thead>
+        <tr>
+          <th>工单编号</th><th>老人</th><th>服务类型</th><th>状态</th>
+          <th>优先级</th><th>预约日期</th><th>服务商</th><th>得分</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in tasks %}
+        <tr>
+          <td><code>{{ t.task_no }}</code></td>
+          <td>{{ t.elderly.name }}</td>
+          <td>{{ t.service_type.name if t.service_type else '-' }}</td>
+          <td>
+            {% set badge = {'pending':'warning','assigned':'info','in_progress':'primary','completed':'success','cancelled':'secondary'} %}
+            <span class="badge bg-{{ badge.get(t.status,'secondary') }}">
+              {{ {'pending':'待派单','assigned':'已派单','in_progress':'进行中','completed':'已完成','cancelled':'已取消'}.get(t.status, t.status) }}
+            </span>
+          </td>
+          <td>
+            {% set pbadge = {'low':'secondary','normal':'primary','high':'warning','urgent':'danger'} %}
+            <span class="badge bg-{{ pbadge.get(t.priority,'primary') }}">{{ t.priority }}</span>
+          </td>
+          <td>{{ t.scheduled_date or '-' }}</td>
+          <td>{{ t.provider.name if t.provider else '未派单' }}</td>
+          <td>{{ '%.1f' % t.final_score if t.final_score else '-' }}</td>
+          <td>
+            <!-- 操作按钮 -->
+            {% if t.status == 'pending' %}
+              <button class="btn btn-sm btn-outline-primary" onclick="showAssignModal({{ t.id }})">
+                <i class="bi bi-send"></i> 派单
+              </button>
+            {% elif t.status == 'assigned' %}
+              <button class="btn btn-sm btn-outline-success" onclick="confirmAction({{ t.id }}, 'start', '确认开始服务？')">
+                <i class="bi bi-play-circle"></i> 开始
+              </button>
+            {% elif t.status == 'in_progress' %}
+              <button class="btn btn-sm btn-outline-success" onclick="confirmAction({{ t.id }}, 'complete', '确认完成服务？')">
+                <i class="bi bi-check-circle"></i> 完成
+              </button>
+            {% endif %}
+            {% if t.status not in ('completed','cancelled') %}
+              <button class="btn btn-sm btn-outline-secondary" onclick="confirmAction({{ t.id }}, 'cancel', '确认取消工单？')">
+                <i class="bi bi-x-circle"></i>
+              </button>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-center text-muted py-4">暂无工单数据</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <!-- 分页 -->
+  <div class="p-2 d-flex justify-content-center">
+    <nav>
+      <ul class="pagination pagination-sm mb-0">
+        {% if pagination.has_prev %}
+        <li class="page-item"><a class="page-link" href="?page={{ pagination.prev_num }}&status={{ status }}&keyword={{ keyword }}">上一页</a></li>
+        {% endif %}
+        {% for p in pagination.iter_pages() %}
+          {% if p %}
+          <li class="page-item {% if p==pagination.page %}active{% endif %}">
+            <a class="page-link" href="?page={{ p }}&status={{ status }}&keyword={{ keyword }}">{{ p }}</a>
+          </li>
+          {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+        {% if pagination.has_next %}
+        <li class="page-item"><a class="page-link" href="?page={{ pagination.next_num }}&status={{ status }}&keyword={{ keyword }}">下一页</a></li>
+        {% endif %}
+      </ul>
+    </nav>
+  </div>
+</div>
+
+<!-- 新建工单弹窗 -->
+<div class="modal fade" id="createModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('scheduling.tasks_create') }}">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-plus-lg"></i> 新建工单</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label">选择老人 <span class="text-danger">*</span></label>
+            <select name="elderly_id" class="form-select form-select-sm" required>
+              <option value="">-- 请选择 --</option>
+              {% for e in elderly_list %}
+              <option value="{{ e.id }}">{{ e.name }}（{{ e.gender }} {{ e.age }}岁）</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">服务类型 <span class="text-danger">*</span></label>
+            <select name="service_type_id" class="form-select form-select-sm" required>
+              <option value="">-- 请选择 --</option>
+              {% for st in service_types %}
+              <option value="{{ st.id }}">{{ st.name }}（{{ st.category }}）</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="form-label">预约日期</label>
+              <input type="date" name="scheduled_date" class="form-control form-control-sm">
+            </div>
+            <div class="col-6">
+              <label class="form-label">时段</label>
+              <select name="time_slot" class="form-select form-select-sm">
+                <option value="">不限</option>
+                <option>上午</option><option>下午</option><option>晚上</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-2 mt-2">
+            <label class="form-label">优先级</label>
+            <select name="priority" class="form-select form-select-sm">
+              <option value="low">低</option>
+              <option value="normal" selected>普通</option>
+              <option value="high">高</option>
+              <option value="urgent">紧急</option>
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">服务地址</label>
+            <input type="text" name="address" class="form-control form-control-sm" placeholder="留空则使用老人档案地址">
+          </div>
+          <div class="mb-2">
+            <label class="form-label">备注</label>
+            <textarea name="remark" class="form-control form-control-sm" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-primary btn-sm">创建工单</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 派单弹窗 -->
+<div class="modal fade" id="assignModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <form method="post" id="assignForm">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-send"></i> 派单</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label">选择服务商</label>
+          <select name="provider_id" class="form-select form-select-sm" required>
+            <option value="">-- 请选择 --</option>
+            {% for p in providers %}
+            <option value="{{ p.id }}">{{ p.name }}（{{ p.service_type }} 评分:{{ p.rating }}）</option>
+            {% endfor %}
+          </select>
+          <div class="form-text">系统将根据调度模型自动计算匹配得分</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-primary btn-sm">确认派单</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showCreateModal() { new bootstrap.Modal(document.getElementById('createModal')).show(); }
+
+let assignTid = 0;
+function showAssignModal(tid) {
+  assignTid = tid;
+  document.getElementById('assignForm').action = '/scheduling/tasks/' + tid + '/assign';
+  new bootstrap.Modal(document.getElementById('assignModal')).show();
+}
+
+function confirmAction(tid, action, msg) {
+  if (!confirm(msg)) return;
+  let form = document.createElement('form');
+  form.method = 'POST';
+  form.action = '/scheduling/tasks/' + tid + '/' + action;
+  document.body.appendChild(form);
+  form.submit();
+}
+</script>
+{% endblock %}
