@@ -15,7 +15,11 @@ knowledge_bp = Blueprint('knowledge', __name__)
 def index():
     category = request.args.get('category', '')
     page = request.args.get('page', 1, type=int)
-    query = KnowledgeArticle.query.filter_by(is_published=True)
+    # 只展示真实爬取的文章（来源含"爬虫采集"）
+    query = KnowledgeArticle.query.filter(
+        KnowledgeArticle.is_published == True,
+        KnowledgeArticle.source.like('爬虫采集%')
+    )
     if category:
         query = query.filter_by(category=category)
     pagination = query.order_by(desc(KnowledgeArticle.view_count)).paginate(
@@ -23,16 +27,15 @@ def index():
     )
     categories = db.session.query(KnowledgeArticle.category,
                                   func.count(KnowledgeArticle.id).label('cnt')
-                                  ).group_by(KnowledgeArticle.category).all()
-    # 统计爬虫采集的文章数
-    crawled_count = KnowledgeArticle.query.filter(
+                                  ).filter(
+        KnowledgeArticle.is_published == True,
         KnowledgeArticle.source.like('爬虫采集%')
-    ).count()
+    ).group_by(KnowledgeArticle.category).having(func.count(KnowledgeArticle.id) > 0
+                                                  ).all()
     return render_template('knowledge/index.html',
                            pagination=pagination,
                            categories=categories,
-                           current_category=category,
-                           crawled_count=crawled_count)
+                           current_category=category)
 
 
 @knowledge_bp.route('/knowledge/crawl', methods=['POST'])
