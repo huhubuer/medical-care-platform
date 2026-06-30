@@ -58,7 +58,7 @@
 <!-- ══ 图表区域（知识点5：ECharts数据可视化）══════════════════ -->
 <div class="row g-3 mb-4">
   <!-- 图表1：近30天健康趋势折线图 -->
-  <div class="col-xl-8">
+  <div class="col-xl-12">
     <div class="chart-card">
       <div class="chart-header">
         <i class="bi bi-graph-up" style="color:#1565C0;"></i>
@@ -70,57 +70,50 @@
       </div>
     </div>
   </div>
-
-  <!-- 图表2：慢病分布饼图 -->
-  <div class="col-xl-4">
-    <div class="chart-card">
-      <div class="chart-header">
-        <i class="bi bi-pie-chart-fill" style="color:#E65100;"></i>
-        <h6>慢病分布</h6>
-      </div>
-      <div class="chart-body">
-        <div id="chart-disease-pie" class="chart-container" style="height:280px;"></div>
-      </div>
-    </div>
-  </div>
 </div>
 
 <div class="row g-3 mb-4">
-  <!-- 图表3：年龄分布渐变柱状图 -->
-  <div class="col-xl-5">
+  <!-- 图表2：各慢病分布柱状图(点击弹窗钻取) -->
+  <div class="col-xl-6">
     <div class="chart-card">
       <div class="chart-header">
-        <i class="bi bi-bar-chart-fill" style="color:#2E7D32;"></i>
-        <h6>老人年龄分布</h6>
+        <i class="bi bi-bar-chart-line-fill" style="color:#E65100;"></i>
+        <h6>各慢病分布人数 <span class="text-muted" style="font-size:12px;font-weight:400;">· 点击柱状图查看详情</span></h6>
+        <span class="badge bg-warning text-dark ms-auto" style="font-size:10px;">点击钻取</span>
       </div>
       <div class="chart-body">
-        <div id="chart-age-bar" class="chart-container" style="height:240px;"></div>
+        <div id="chart-disease-pie" class="chart-container" style="height:520px;"></div>
       </div>
     </div>
   </div>
 
-  <!-- 图表4：预警类型分布 -->
-  <div class="col-xl-4">
-    <div class="chart-card">
-      <div class="chart-header">
-        <i class="bi bi-exclamation-triangle-fill" style="color:#F57F17;"></i>
-        <h6>预警类型分布</h6>
+  <!-- 右侧上下两图(预警类型 + 近6月趋势) -->
+  <div class="col-xl-6">
+    <div class="row g-3">
+      <!-- 图表4：预警类型分布 -->
+      <div class="col-xl-12">
+        <div class="chart-card">
+          <div class="chart-header">
+            <i class="bi bi-exclamation-triangle-fill" style="color:#F57F17;"></i>
+            <h6>预警类型分布</h6>
+          </div>
+          <div class="chart-body">
+            <div id="chart-warning-type" class="chart-container" style="height:240px;"></div>
+          </div>
+        </div>
       </div>
-      <div class="chart-body">
-        <div id="chart-warning-type" class="chart-container" style="height:240px;"></div>
-      </div>
-    </div>
-  </div>
 
-  <!-- 图表5：预警月度趋势 -->
-  <div class="col-xl-3">
-    <div class="chart-card">
-      <div class="chart-header">
-        <i class="bi bi-activity" style="color:#880E4F;"></i>
-        <h6>近6月预警趋势</h6>
-      </div>
-      <div class="chart-body">
-        <div id="chart-warning-trend" class="chart-container" style="height:240px;"></div>
+      <!-- 图表5：预警月度趋势 -->
+      <div class="col-xl-12">
+        <div class="chart-card">
+          <div class="chart-header">
+            <i class="bi bi-activity" style="color:#880E4F;"></i>
+            <h6>近6月预警趋势</h6>
+          </div>
+          <div class="chart-body">
+            <div id="chart-warning-trend" class="chart-container" style="height:240px;"></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -138,6 +131,29 @@
       </div>
       <div class="chart-body">
         <div id="chart-disease-heatmap" class="chart-container" style="height:360px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 慢病钻取弹窗(点击柱状图后显示) ══════════════════════ -->
+<div class="modal fade" id="diseaseDetailModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header" style="background:linear-gradient(135deg,#1565C0,#42A5F5);color:#fff;">
+        <h6 class="modal-title">
+          <i class="bi bi-clipboard2-pulse-fill"></i>
+          <span id="dd-title">慢病详情</span>
+        </h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="dd-body">
+        <div class="text-center py-5 text-muted">
+          <i class="bi bi-hourglass-split"></i> 加载中…
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">关闭</button>
       </div>
     </div>
   </div>
@@ -273,31 +289,50 @@ fetch('/api/chart/health-trend')
     window.addEventListener('resize', () => chart.resize());
   });
 
-// ② 慢病分布饼图
-fetch('/api/chart/disease-distribution')
-  .then(r => r.json())
-  .then(data => {
-    const chart = echarts.init(document.getElementById('chart-disease-pie'));
-    chart.setOption({
-      tooltip: { trigger: 'item', formatter: '{b}: {c}人 ({d}%)' },
-      legend: {
-        orient: 'vertical', right: 8, top: 'center',
-        textStyle: { fontSize: 11, color: '#555' },
-        itemWidth: 12, itemHeight: 12, itemGap: 6,
-        formatter: '{name}'
-      },
-      series: [{
-        type: 'pie', radius: ['35%', '62%'], center: ['38%', '50%'],
-        data: data,
-        label: { show: false },
-        labelLine: { show: false },
-        emphasis: { label: { show: true, fontSize: 12, fontWeight: 'bold' } },
-        itemStyle: { borderRadius: 4, borderWidth: 1, borderColor: '#fff' },
-        color: ['#1565C0','#42A5F5','#26C6DA','#66BB6A','#FFA726','#EF5350','#AB47BC','#78909C','#FF7043','#7E57C2','#8D6E63','#5C6BC0']
-      }]
+// ② 各社区慢病分布柱状图（替代原饼图） + 弹窗钻取
+(function () {
+  fetch('/api/chart/disease-distribution')
+    .then(r => r.json())
+    .then(data => {
+      const chart = echarts.init(document.getElementById('chart-disease-pie'));
+      chart.setOption({
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' },
+                   formatter: p => {
+                     const item = p[0];
+                     return `<b>${item.name}</b><br/>患病人数: <b>${item.value}</b> 人<br/><i>点击查看详情</i>`;
+                   } },
+        grid: { top: 30, right: 30, bottom: 60, left: 60 },
+        xAxis: { type: 'category', data: data.map(d => d.name),
+                 axisLabel: { fontSize: 11, rotate: data.length > 6 ? 30 : 0,
+                              color: '#333' },
+                 axisLine: { lineStyle: { color: '#ccc' } } },
+        yAxis: { type: 'value', name: '患病人数',
+                 axisLabel: { fontSize: 11 }, minInterval: 1 },
+        series: [{
+          name: '患病人数', type: 'bar',
+          data: data.map(d => ({
+            value: d.value, name: d.name,
+            itemStyle: {
+              borderRadius: [6, 6, 0, 0],
+              color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+                       colorStops: [
+                         { offset: 0, color: '#42A5F5' },
+                         { offset: 1, color: '#1565C0' }
+                       ]}
+            }
+          })),
+          barWidth: '50%',
+          label: { show: true, position: 'top', fontSize: 11, color: '#1565C0' },
+          emphasis: { itemStyle: { color: '#FF7043' } }
+        }]
+      });
+      // 点击柱子弹窗
+      chart.on('click', function(params) {
+        openDiseaseDetailModal(params.name);
+      });
+      window.addEventListener('resize', () => chart.resize());
     });
-    window.addEventListener('resize', () => chart.resize());
-  });
+})();
 
 // ③ 年龄分布渐变柱状图
 fetch('/api/chart/age-distribution')
@@ -382,6 +417,115 @@ fetch('/api/chart/age-distribution')
   });
   window.addEventListener('resize', () => chart.resize());
 })();
+
+// ── 慢病钻取弹窗(由柱状图 click 触发) ──────────────────────
+function openDiseaseDetailModal(disease) {
+  document.getElementById('dd-title').textContent = `「${disease}」详细数据`;
+  document.getElementById('dd-body').innerHTML =
+    '<div class="text-center py-5 text-muted"><i class="bi bi-hourglass-split"></i> 加载中…</div>';
+
+  const modal = new bootstrap.Modal(document.getElementById('diseaseDetailModal'));
+  modal.show();
+
+  fetch(`/api/chart/disease-detail?disease=${encodeURIComponent(disease)}`)
+    .then(r => r.json())
+    .then(d => {
+      if (d.error) {
+        document.getElementById('dd-body').innerHTML =
+          `<div class="alert alert-danger">${d.error}</div>`;
+        return;
+      }
+      if (d.count === 0) {
+        document.getElementById('dd-body').innerHTML =
+          `<div class="alert alert-warning">${d.message || '未找到相关数据'}</div>`;
+        return;
+      }
+      // 男女比
+      const total_g = d.gender_dist.男 + d.gender_dist.女;
+      const male_pct = total_g ? Math.round(d.gender_dist.男 / total_g * 100) : 0;
+      const female_pct = 100 - male_pct;
+      // 社区 Top
+      const commRows = (d.community_top || []).map(c => `
+        <tr>
+          <td style="padding:6px 12px;">${c.name}</td>
+          <td style="padding:6px 12px;text-align:right;">
+            <span class="badge rounded-pill" style="background:#E3F2FD;color:#1565C0;">${c.count} 人</span>
+            <span class="text-muted ms-1" style="font-size:11px;">${(c.count/d.count*100).toFixed(1)}%</span>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="2" class="text-center text-muted py-2">无数据</td></tr>';
+      // 患者列表
+      const patientRows = (d.patients || []).map(p => `
+        <tr>
+          <td class="ps-3"><a href="/elderly/${p.id}" class="text-decoration-none" style="color:#1565C0;">${p.name}</a></td>
+          <td>${p.age}</td>
+          <td><span class="badge rounded-pill" style="background:${p.gender==='男'?'#E3F2FD':'#FCE4EC'};color:${p.gender==='男'?'#1565C0':'#C2185B'};">${p.gender}</span></td>
+          <td style="font-size:12px;">${p.community}</td>
+        </tr>`).join('') || '<tr><td colspan="4" class="text-center text-muted py-2">无</td></tr>';
+      const moreLine = d.total_more > 0
+        ? `<div class="text-center text-muted mt-2" style="font-size:12px;">…还有 ${d.total_more} 人未显示</div>`
+        : '';
+
+      document.getElementById('dd-body').innerHTML = `
+        <!-- 顶部 4 个统计卡 -->
+        <div class="row g-2 mb-3">
+          <div class="col-3">
+            <div class="text-center p-2" style="background:#E3F2FD;border-radius:6px;">
+              <div style="font-size:11px;color:#666;">患病人数</div>
+              <div style="font-size:24px;font-weight:700;color:#1565C0;">${d.count}</div>
+            </div>
+          </div>
+          <div class="col-3">
+            <div class="text-center p-2" style="background:#FFF3E0;border-radius:6px;">
+              <div style="font-size:11px;color:#666;">占比</div>
+              <div style="font-size:24px;font-weight:700;color:#E65100;">${d.percent}%</div>
+            </div>
+          </div>
+          <div class="col-3">
+            <div class="text-center p-2" style="background:#E8F5E9;border-radius:6px;">
+              <div style="font-size:11px;color:#666;">平均年龄</div>
+              <div style="font-size:24px;font-weight:700;color:#2E7D32;">${d.avg_age}</div>
+            </div>
+          </div>
+          <div class="col-3">
+            <div class="text-center p-2" style="background:#F3E5F5;border-radius:6px;">
+              <div style="font-size:11px;color:#666;">男女比</div>
+              <div style="font-size:16px;font-weight:700;color:#6A1B9A;">
+                <span style="color:#1565C0;">${male_pct}%</span> /
+                <span style="color:#C2185B;">${female_pct}%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 社区分布 -->
+        <h6 style="font-size:13px;font-weight:600;color:#1565C0;border-left:3px solid #1565C0;padding-left:8px;">
+          <i class="bi bi-geo-alt-fill"></i> 涉及社区 Top 5
+        </h6>
+        <table class="table table-sm table-bordered mb-3" style="font-size:13px;">
+          <thead style="background:#F5F5F5;">
+            <tr><th>社区名称</th><th style="text-align:right;width:160px;">患病人数 / 占比</th></tr>
+          </thead>
+          <tbody>${commRows}</tbody>
+        </table>
+
+        <!-- 患者列表 -->
+        <h6 style="font-size:13px;font-weight:600;color:#1565C0;border-left:3px solid #1565C0;padding-left:8px;">
+          <i class="bi bi-people-fill"></i> 患者列表(前 20)
+        </h6>
+        <table class="table table-sm table-hover" style="font-size:13px;">
+          <thead style="background:#F5F5F5;">
+            <tr><th class="ps-3">姓名</th><th>年龄</th><th>性别</th><th>社区</th></tr>
+          </thead>
+          <tbody>${patientRows}</tbody>
+        </table>
+        ${moreLine}
+      `;
+    })
+    .catch(err => {
+      document.getElementById('dd-body').innerHTML =
+        `<div class="alert alert-danger">加载失败: ${err.message}</div>`;
+    });
+}
 
 // ── 处置预警 ──────────────────────────────────────────────
 function resolveWarning(wid, btn) {
