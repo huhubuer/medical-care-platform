@@ -213,6 +213,7 @@ def get_elderly_detail(eid):
         'severity': w.severity,
         'message': w.message,
         'time': w.created_at.strftime('%m-%d %H:%M'),
+        'is_resolved': bool(w.is_resolved),
     } for w in warnings]
 
     return jsonify({
@@ -248,13 +249,15 @@ def get_warnings():
     elderly_ids = list(set(m.elderly_id for m in members))
 
     warnings = (HealthWarning.query
-                .filter(HealthWarning.elderly_id.in_(elderly_ids),
-                        HealthWarning.is_resolved == False)
-                .order_by(desc(HealthWarning.created_at))
-                .limit(50).all())
+                .filter(HealthWarning.elderly_id.in_(elderly_ids))
+                .order_by(desc(HealthWarning.is_resolved), desc(HealthWarning.created_at))
+                .limit(100).all())
 
+    unresolved_count = 0
     warn_list = []
     for w in warnings:
+        if not w.is_resolved:
+            unresolved_count += 1
         warn_list.append({
             'id': w.id,
             'elderly_id': w.elderly_id,
@@ -263,6 +266,7 @@ def get_warnings():
             'severity': w.severity,
             'message': w.message,
             'time': w.created_at.strftime('%m-%d %H:%M'),
+            'is_resolved': bool(w.is_resolved),
         })
 
     # 按严重程度排序: critical > high > medium > low
@@ -273,6 +277,7 @@ def get_warnings():
         'code': 0,
         'data': {
             'total': len(warn_list),
+            'unresolved': unresolved_count,
             'warnings': warn_list,
         }
     })
