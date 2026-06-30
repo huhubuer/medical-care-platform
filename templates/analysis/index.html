@@ -374,13 +374,17 @@ document.getElementById('btn-predict').addEventListener('click', function() {
     const gaugeChart = echarts.init(document.getElementById('chart-gauge'));
     gaugeChart.setOption({
       series: [{
-        type: 'gauge', radius: '85%', center: ['50%','58%'],
+        type: 'gauge', radius: '80%', center: ['50%','60%'],
         startAngle: 200, endAngle: -20, min: 0, max: 100,
+        splitNumber: 5,
         axisLine: { lineStyle: { width: 14, color: [[.4,'#4CAF50'],[.7,'#FF9800'],[1,'#F44336']] } },
-        pointer: { length: '50%', width: 5 },
-        detail: { valueAnimation: true, fontSize: 16, fontWeight: 'bold',
+        axisTick: { length: 6, lineStyle: { color: '#999' } },
+        splitLine: { length: 12, lineStyle: { color: '#999', width: 2 } },
+        axisLabel: { distance: 18, fontSize: 10, color: '#666' },
+        pointer: { length: '55%', width: 5 },
+        detail: { valueAnimation: true, fontSize: 18, fontWeight: 'bold',
                   formatter: '{value}分', color: 'auto', offsetCenter: [0,'30%'] },
-        title: { show: true, fontSize: 10, offsetCenter: [0,'75%'],
+        title: { show: true, fontSize: 10, offsetCenter: [0,'72%'],
                  color: '#888', formatter: '综合风险评分' },
         data: [{ value: data.overall_score }]
       }]
