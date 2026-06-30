@@ -7,13 +7,13 @@
 4. 调度模型管理  /scheduling/models
 5. 调度任务管理  /scheduling/tasks
 """
-from flask import Blueprint, render_template, request, redirect, url_for, jsonify, flash
+from flask import Blueprint, render_template, request, redirect, url_for, flash
 from flask_login import login_required, current_user
 from datetime import datetime, date
 import random, string
 
 from models.models import db, ServiceType, SchedulingTask, SchedulingModel, SchedulingProcessLog
-from models.models import Elderly, ServiceProvider, User
+from models.models import Elderly, ServiceProvider
 
 scheduling_bp = Blueprint('scheduling', __name__, template_folder='../templates')
 

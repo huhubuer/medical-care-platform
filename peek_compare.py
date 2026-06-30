@@ -18,10 +18,10 @@ with app.app_context():
         print(f"\n{'='*70}")
         print(f"ID={a.id} | {a.title}")
         print(f"{'='*70}")
-        print(f"\n--- 清洗前 尾部 15 行 ---")
+        print("\n--- 清洗前 尾部 15 行 ---")
         for i, line in enumerate(a.content.split('\n')[-15:], start=len(a.content.split('\n'))-14):
             marker = "🔴" if any(k in line for k in ['相关文章','相关推荐','猜你喜欢','延伸阅读']) else "  "
             print(f"  {marker} L{i:3d}: {line[:60]}")
-        print(f"\n--- 清洗后 尾部 15 行 ---")
+        print("\n--- 清洗后 尾部 15 行 ---")
         for i, line in enumerate(new_content.split('\n')[-15:], start=len(new_content.split('\n'))-14):
             print(f"     L{i:3d}: {line[:60]}")

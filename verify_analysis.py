@@ -51,7 +51,7 @@ with sync_playwright() as p:
         }
         return result;
     }""")
-    print(f"\n📊 图表检查结果:")
+    print("\n📊 图表检查结果:")
     for cid, info in charts.items():
         print(f"   {cid}: {info}")
 
@@ -77,14 +77,14 @@ with sync_playwright() as p:
                 "height": cluster_box["height"] + 100
             }
         )
-        print(f"\n📷 聚类图区域截图已保存")
+        print("\n📷 聚类图区域截图已保存")
 
     # 6. 全页截图
     page.screenshot(
         path="C:/Users/23080/Desktop/xiangmu/medical-care-platform/screenshots/analysis_full.png",
         full_page=True
     )
-    print(f"📷 整页截图已保存")
+    print("📷 整页截图已保存")
 
     # 7. 错误汇总
     print(f"\n🚨 JS 错误数: {len(errors)}")

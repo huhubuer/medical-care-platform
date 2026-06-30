@@ -11,7 +11,7 @@
   2. 从 knowledge_articles 表删除假数据 + 乱码
   3. 提交,复查库内剩余文章
 """
-import os, sys, json, sqlite3, re
+import os, json, sqlite3, re
 from datetime import datetime
 
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -74,7 +74,7 @@ def main():
             keep_ids.append(r['id'])
 
     delete_ids = sorted(fake_ids + mangled_ids)
-    print(f'🔍 判定结果:')
+    print('🔍 判定结果:')
     print(f'  ❌ 假数据(手写模板):{len(fake_ids)} 条')
     print(f'  ❌ 编码乱码:{len(mangled_ids)} 条')
     print(f'  ❌ 共删:{len(delete_ids)} 条(ID = {delete_ids[:5]}...{delete_ids[-5:] if len(delete_ids)>5 else ""})')

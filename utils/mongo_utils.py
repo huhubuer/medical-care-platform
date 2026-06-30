@@ -54,6 +54,9 @@ class MongoManager:
         except ImportError:
             print('⚠️  pymongo 未安装，请运行：pip install pymongo')
             return False
+        except ConnectionFailure as e:
+            print(f'⚠️  MongoDB 连接失败（{e}），将使用模拟模式')
+            return False
         except Exception as e:
             print(f'⚠️  MongoDB 连接失败（{e}），将使用模拟模式')
             return False

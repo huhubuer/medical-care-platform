@@ -186,7 +186,7 @@ def main():
         "SELECT COUNT(*) FROM knowledge_articles WHERE source = '爬虫采集-健康网'"
     ).fetchone()[0]
     real = total - fake
-    print(f'\n=== 完成 ===')
+    print('\n=== 完成 ===')
     print(f'本次新爬: {crawled} 篇')
     print(f'数据库总数: {total} 篇')
     print(f'  真实 (含URL): {real}')

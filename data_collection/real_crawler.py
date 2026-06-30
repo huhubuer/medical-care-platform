@@ -305,8 +305,6 @@ def crawl_all_sites(max_articles: int = 50, progress_callback=None) -> List[Dict
     all_articles = []
     seen_titles = set()
 
-    # 总共要访问的URL数量
-    total_urls = sum(len(site['urls']) for site in TARGET_SITES)
     urls_done = 0
 
     for site in TARGET_SITES:
@@ -316,7 +314,7 @@ def crawl_all_sites(max_articles: int = 50, progress_callback=None) -> List[Dict
 
             resp = safe_get(list_url)
             if not resp:
-                logger.warning(f'  列表页无法访问，跳过')
+                logger.warning('  列表页无法访问，跳过')
                 if progress_callback:
                     progress_callback('skip', len(all_articles), max_articles, None)
                 continue

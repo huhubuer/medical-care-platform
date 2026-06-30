@@ -239,34 +239,32 @@ def _calc_resolve_chance(days_ago, severity, warning_type, freq_rank):
     综合因素计算「已处置」概率。
 
     四个维度：
-    ① 时间因素（基础分）：越旧越可能已处理
+    ① 时间因素：越旧越可能已处理（>30天强制已处理）
     ② 严重程度：critical 必优先处理，low 可能被搁置
     ③ 预警类型：低血氧最为危急，优先处置
     ④ 累计频率：同一老人预警越多，越被关注 → 后续预警处理更快
     """
-    # ── ① 时间基础分 ──
-    if days_ago > 60:
-        base = 0.85
-    elif days_ago > 30:
-        base = 0.60
-    elif days_ago > 14:
-        base = 0.40
+    # ── ① 时间基础分：超过15天的预警强制已处理 ──
+    if days_ago > 15:
+        return 0.995   # 几乎必然已处理
+    elif days_ago > 7:
+        base = 0.35
     else:
-        base = 0.15
+        base = 0.10
 
     # ── ② 严重程度加成 ──
-    sev_bonus = {'critical': 0.25, 'high': 0.15, 'medium': 0.00, 'low': -0.10}
+    sev_bonus = {'critical': 0.20, 'high': 0.12, 'medium': 0.00, 'low': -0.08}
     bonus = sev_bonus.get(severity, 0.0)
 
     # ── ③ 预警类型加成（低血氧最紧急）──
     if warning_type == 'low_spo2':
-        bonus += 0.12
+        bonus += 0.10
 
     # ── ④ 累计频率加成（同老人第N条预警，被重点关照）──
-    bonus += min(0.18, freq_rank * 0.025)
+    bonus += min(0.15, freq_rank * 0.02)
 
-    # 最终概率，夹在 3%~95% 之间（避免 0% 和 100% 极端值）
-    return max(0.03, min(0.95, base + bonus))
+    # 最终概率，夹在 2%~97% 之间
+    return max(0.02, min(0.97, base + bonus))
 
 
 def make_warnings(force=False):
