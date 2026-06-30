@@ -10,7 +10,7 @@ set -e
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_ROOT"
 
-HADOOP_HOME="${HADOOP_HOME:-/usr/local/hadoop}"
+HADOOP_HOME="${HADOOP_HOME:-/usr/local/servers/hadoop}"
 HDFS_BASE="/user/medical_care"
 HDFS_INPUT="$HDFS_BASE/wordcount/input"
 HDFS_OUTPUT="$HDFS_BASE/wordcount/output_$(date +%Y%m%d_%H%M%S)"
