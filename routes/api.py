@@ -55,6 +55,91 @@ def disease_distribution():
     return jsonify([{'name': k, 'value': v} for k, v in sorted_items])
 
 
+@api_bp.route('/chart/disease-detail')
+@login_required
+def disease_detail():
+    """
+    单个慢病的钻取详情
+    Query: ?disease=糖尿病
+    返回: 该病的总人数、占比、平均年龄、男女比、社区 Top5、患者列表
+    """
+    disease = request.args.get('disease', '').strip()
+    if not disease:
+        return jsonify({'error': '缺少 disease 参数'}), 400
+
+    # 1) 全部老人,只解一次 JSON;通过 region 关联拿社区
+    rows = (Elderly.query
+            .outerjoin(Region, Elderly.region_id == Region.id)
+            .with_entities(
+                Elderly.id, Elderly.name, Elderly.age, Elderly.gender,
+                Region.community, Region.street, Region.district,
+                Elderly.chronic_diseases
+            ).all())
+    total = len(rows)
+    matched = [r for r in rows if r.chronic_diseases and disease in json.loads(r.chronic_diseases)]
+    if not matched:
+        return jsonify({
+            'disease': disease, 'count': 0, 'percent': 0.0,
+            'avg_age': 0, 'gender_dist': {'男': 0, '女': 0},
+            'community_top': [], 'patients': [],
+            'message': f'未找到「{disease}」相关数据'
+        })
+
+    # 2) 总数 + 占比
+    count = len(matched)
+    percent = round(count / total * 100, 1) if total else 0.0
+
+    # 3) 平均年龄
+    ages = [r.age for r in matched if r.age is not None]
+    avg_age = round(sum(ages) / len(ages), 1) if ages else 0
+
+    # 4) 男女分布
+    gender_dist = {'男': 0, '女': 0}
+    for r in matched:
+        g = (r.gender or '').strip()
+        if g in ('男', 'M', 'male', 'Male'):
+            gender_dist['男'] += 1
+        elif g in ('女', 'F', 'female', 'Female'):
+            gender_dist['女'] += 1
+
+    # 5) 社区 Top 5(优先用 region.community,其次拼装)
+    comm_counter = {}
+    for r in matched:
+        if r.community:
+            c = r.community.strip()
+        elif r.street and r.district:
+            c = f'{r.district}·{r.street}'
+        else:
+            c = '未填写'
+        comm_counter[c] = comm_counter.get(c, 0) + 1
+    community_top = [
+        {'name': k, 'count': v}
+        for k, v in sorted(comm_counter.items(), key=lambda x: x[1], reverse=True)[:5]
+    ]
+
+    # 6) 患者列表(前 20)
+    def get_comm(r):
+        if r.community: return r.community.strip()
+        if r.street and r.district: return f'{r.district}·{r.street}'
+        return '未填写'
+
+    patients = [{
+        'id': r.id, 'name': r.name or '-', 'age': r.age or '-',
+        'gender': r.gender or '-', 'community': get_comm(r)
+    } for r in matched[:20]]
+
+    return jsonify({
+        'disease': disease,
+        'count': count,
+        'percent': percent,
+        'avg_age': avg_age,
+        'gender_dist': gender_dist,
+        'community_top': community_top,
+        'patients': patients,
+        'total_more': max(0, count - 20),
+    })
+
+
 @api_bp.route('/chart/age-distribution')
 @login_required
 @cache.cached(timeout=300, key_prefix='api_age_dist')

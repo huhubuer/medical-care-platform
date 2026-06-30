@@ -264,14 +264,25 @@ def tasks_score(tid):
 
 
 # ══════════════════════════════════════════════
-# 2. 基础数据管理
+# 2. 基础数据管理 + 调度模型管理（合并到一个页面）
 # ══════════════════════════════════════════════
 @scheduling_bp.route('/scheduling/basedata')
 @login_required
 def basedata():
-    """基础数据管理主页（服务类型列表）"""
+    """基础与模型管理主页 - 顶部 Tab 切换 服务类型 / 调度模型"""
     service_types = ServiceType.query.order_by(ServiceType.id).all()
-    return render_template('scheduling/basedata.html', service_types=service_types)
+    models = SchedulingModel.query.order_by(SchedulingModel.id).all()
+    return render_template('scheduling/basedata.html',
+                           service_types=service_types,
+                           models=models)
+
+
+# —— 旧 /scheduling/models 入口保留,重定向到合并页的 model Tab ——
+@scheduling_bp.route('/scheduling/models')
+@login_required
+def models_list():
+    """调度模型管理 - 重定向到合并页(保留旧 URL 兼容性)"""
+    return redirect(url_for('scheduling.basedata', tab='model'))
 
 
 @scheduling_bp.route('/scheduling/basedata/service_type/add', methods=['POST'])
@@ -436,16 +447,8 @@ def process_list():
 
 
 # ══════════════════════════════════════════════
-# 5. 调度模型管理
+# 5. 调度模型管理（CRUD 路由保留）
 # ══════════════════════════════════════════════
-@scheduling_bp.route('/scheduling/models')
-@login_required
-def models_list():
-    """调度模型列表"""
-    models = SchedulingModel.query.order_by(SchedulingModel.id).all()
-    return render_template('scheduling/models.html', models=models)
-
-
 @scheduling_bp.route('/scheduling/models/create', methods=['POST'])
 @login_required
 def models_create():

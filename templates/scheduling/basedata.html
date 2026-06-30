@@ -1,52 +1,91 @@
-{# templates/scheduling/basedata.html #}
-{% extends 'base.html' %}
-{% block title %}基础数据管理 - 智慧医养平台{% endblock %}
-{% block page_title %}<i class="bi bi-database-gear"></i> 基础数据管理{% endblock %}
-
-{% block page_actions %}
-<button class="btn btn-primary btn-sm" onclick="showAddModal()">
-  <i class="bi bi-plus-lg"></i> 新增服务类型
-</button>
-{% endblock %}
+{% extends "base.html" %}
+{% block title %}基础与模型管理 - 智慧医养平台{% endblock %}
+{% block page_title %}基础与模型管理{% endblock %}
 
 {% block content %}
-<div class="row g-3">
-  <!-- 服务类型管理 -->
-  <div class="col-md-8">
+<!-- ══ 顶部 Tab 切换（合并：基础数据 + 调度模型） ═════════════ -->
+<ul class="nav nav-tabs mb-3" id="basedataTab" role="tablist" style="border-bottom: 2px solid #E3F2FD;">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if request.args.get('tab', 'service') != 'model' %}active{% endif %}"
+            id="tab-service-btn" data-bs-toggle="tab" data-bs-target="#tab-service"
+            type="button" role="tab" style="font-size:14px;font-weight:600;color:#1565C0;">
+      <i class="bi bi-database-fill-gear"></i> 服务类型管理
+      <span class="badge bg-primary ms-1" style="font-size:10px;">{{ service_types|length }}</span>
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if request.args.get('tab') == 'model' %}active{% endif %}"
+            id="tab-model-btn" data-bs-toggle="tab" data-bs-target="#tab-model"
+            type="button" role="tab" style="font-size:14px;font-weight:600;color:#1565C0;">
+      <i class="bi bi-sliders2"></i> 调度模型管理
+      <span class="badge bg-primary ms-1" style="font-size:10px;">{{ models|length }}</span>
+    </button>
+  </li>
+</ul>
+
+<div class="tab-content" id="basedataTabContent">
+
+  <!-- ═══ Tab 1: 服务类型管理 ═════════════════════════════════ -->
+  <div class="tab-pane fade {% if request.args.get('tab', 'service') != 'model' %}show active{% endif %}"
+       id="tab-service" role="tabpanel">
     <div class="chart-card">
       <div class="chart-header">
-        <h6><i class="bi bi-tags-fill"></i> 服务类型列表</h6>
-        <span class="badge bg-primary ms-auto">{{ service_types|length }} 项</span>
+        <i class="bi bi-list-ul" style="color:#1565C0;"></i>
+        <h6>服务类型列表</h6>
+        <button class="btn btn-sm btn-primary ms-auto" style="font-size:12px;"
+                data-bs-toggle="modal" data-bs-target="#modalAddServiceType">
+          <i class="bi bi-plus-circle"></i> 新增服务类型
+        </button>
       </div>
-      <div class="chart-body p-0">
+      <div class="p-0">
         <table class="table table-hover mb-0">
           <thead>
-            <tr><th>ID</th><th>名称</th><th>分类</th><th>预估时长</th><th>状态</th><th>操作</th></tr>
+            <tr>
+              <th class="ps-4" style="width:80px;">ID</th>
+              <th>服务名称</th>
+              <th>分类</th>
+              <th>预计时长(分钟)</th>
+              <th>状态</th>
+              <th>创建时间</th>
+              <th style="width:160px;">操作</th>
+            </tr>
           </thead>
           <tbody>
             {% for st in service_types %}
             <tr>
-              <td>{{ st.id }}</td>
-              <td><strong>{{ st.name }}</strong></td>
-              <td><span class="badge bg-info bg-opacity-10 text-info">{{ st.category }}</span></td>
-              <td>{{ st.estimated_duration }} 分钟</td>
+              <td class="ps-4 text-muted">#{{ st.id }}</td>
+              <td><span class="fw-600" style="color:#1565C0;">{{ st.name }}</span></td>
+              <td>
+                {% if st.category %}
+                <span class="badge rounded-pill" style="background:#E3F2FD;color:#1565C0;font-size:11px;">
+                  {{ st.category }}
+                </span>
+                {% else %}<span class="text-muted">-</span>{% endif %}
+              </td>
+              <td>{{ st.estimated_duration or 60 }}</td>
               <td>
                 {% if st.is_active %}
-                  <span class="badge bg-success">启用</span>
+                <span class="badge rounded-pill" style="background:#E8F5E9;color:#2E7D32;font-size:11px;">启用中</span>
                 {% else %}
-                  <span class="badge bg-secondary">停用</span>
+                <span class="badge rounded-pill" style="background:#F5F5F5;color:#757575;font-size:11px;">已停用</span>
                 {% endif %}
               </td>
+              <td style="font-size:12px;color:#666;">
+                {{ st.created_at.strftime('%Y-%m-%d %H:%M') if st.created_at else '-' }}
+              </td>
               <td>
-                <button class="btn btn-sm btn-outline-{% if st.is_active %}warning{% else %}success{% endif %}"
-                        onclick="location.href='{{ url_for('scheduling.basedata_service_type_toggle', sid=st.id) }}'">
-                  <i class="bi bi-{% if st.is_active %}pause-circle{% else %}check-circle{% endif %}"></i>
-                  {% if st.is_active %}停用{% else %}启用{% endif %}
-                </button>
+                <form method="post" action="{{ url_for('scheduling.basedata_service_type_toggle', sid=st.id) }}"
+                      style="display:inline;">
+                  <button class="btn btn-sm btn-outline-{% if st.is_active %}warning{% else %}success{% endif %}"
+                          style="font-size:11px;padding:2px 10px;"
+                          onclick="return confirm('确认切换该服务类型状态?')">
+                    {% if st.is_active %}停用{% else %}启用{% endif %}
+                  </button>
+                </form>
               </td>
             </tr>
             {% else %}
-            <tr><td colspan="6" class="text-center text-muted py-4">暂无服务类型，请先添加</td></tr>
+            <tr><td colspan="7" class="text-center py-4 text-muted">暂无服务类型,点击右上角"新增服务类型"</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -54,68 +93,149 @@
     </div>
   </div>
 
-  <!-- 说明面板 -->
-  <div class="col-md-4">
+  <!-- ═══ Tab 2: 调度模型管理 ═════════════════════════════════ -->
+  <div class="tab-pane fade {% if request.args.get('tab') == 'model' %}show active{% endif %}"
+       id="tab-model" role="tabpanel">
     <div class="chart-card">
-      <div class="chart-header"><h6><i class="bi bi-info-circle"></i> 说明</h6></div>
-      <div class="chart-body" style="font-size:13px;line-height:1.8;">
-        <p><strong>服务类型</strong>是调度系统的基础数据，用于：</p>
-        <ul class="mb-2">
-          <li>创建工单时选择服务内容</li>
-          <li>调度模型匹配服务商时参考</li>
-          <li>统计各类服务的工单量</li>
-        </ul>
-        <hr>
-        <p><strong>分类说明：</strong></p>
-        <ul class="mb-0">
-          <li>生活照料：助浴、助餐、助洁等</li>
-          <li>医疗护理：助医、陪诊、康复等</li>
-          <li>精神慰藉：陪伴、心理疏导等</li>
-        </ul>
+      <div class="chart-header">
+        <i class="bi bi-sliders2" style="color:#1565C0;"></i>
+        <h6>调度模型列表</h6>
+        <button class="btn btn-sm btn-primary ms-auto" style="font-size:12px;"
+                data-bs-toggle="modal" data-bs-target="#modalAddModel">
+          <i class="bi bi-plus-circle"></i> 新建调度模型
+        </button>
+      </div>
+      <div class="p-0">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th class="ps-4" style="width:80px;">ID</th>
+              <th>模型名称</th>
+              <th>说明</th>
+              <th>距离权重</th>
+              <th>评分权重</th>
+              <th>负载权重</th>
+              <th>状态</th>
+              <th style="width:200px;">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in models %}
+            <tr>
+              <td class="ps-4 text-muted">#{{ m.id }}</td>
+              <td><span class="fw-600" style="color:#1565C0;">{{ m.name }}</span></td>
+              <td style="font-size:12px;color:#666;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                {{ m.description or '-' }}
+              </td>
+              <td><span class="badge rounded-pill" style="background:#E3F2FD;color:#1565C0;">{{ (m.weight_distance*100)|round(0)|int }}%</span></td>
+              <td><span class="badge rounded-pill" style="background:#FFF3E0;color:#E65100;">{{ (m.weight_rating*100)|round(0)|int }}%</span></td>
+              <td><span class="badge rounded-pill" style="background:#E8F5E9;color:#2E7D32;">{{ (m.weight_workload*100)|round(0)|int }}%</span></td>
+              <td>
+                {% if m.is_active %}
+                <span class="badge rounded-pill" style="background:#E8F5E9;color:#2E7D32;font-size:11px;">使用中</span>
+                {% else %}
+                <span class="badge rounded-pill" style="background:#F5F5F5;color:#757575;font-size:11px;">未启用</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if not m.is_active %}
+                <form method="post" action="{{ url_for('scheduling.models_activate', mid=m.id) }}"
+                      style="display:inline;">
+                  <button class="btn btn-sm btn-outline-success" style="font-size:11px;padding:2px 10px;"
+                          onclick="return confirm('启用该模型会停用其他模型,确认?')">启用</button>
+                </form>
+                {% endif %}
+                <form method="post" action="{{ url_for('scheduling.models_delete', mid=m.id) }}"
+                      style="display:inline;">
+                  <button class="btn btn-sm btn-outline-danger" style="font-size:11px;padding:2px 10px;"
+                          onclick="return confirm('确认删除该模型?')"
+                          {% if m.is_active %}disabled{% endif %}>删除</button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="text-center py-4 text-muted">暂无调度模型,点击右上角"新建调度模型"</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
     </div>
   </div>
+
 </div>
 
-<!-- 新增服务类型弹窗 -->
-<div class="modal fade" id="addModal" tabindex="-1">
-  <div class="modal-dialog modal-sm">
-    <div class="modal-content">
-      <form method="post" action="{{ url_for('scheduling.basedata_service_type_add') }}">
-        <div class="modal-header">
-          <h6 class="modal-title"><i class="bi bi-plus-lg"></i> 新增服务类型</h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+<!-- ═══ Modal: 新增服务类型 ═════════════════════════════════ -->
+<div class="modal fade" id="modalAddServiceType" tabindex="-1">
+  <div class="modal-dialog">
+    <form method="post" action="{{ url_for('scheduling.basedata_service_type_add') }}">
+      <div class="modal-content">
+        <div class="modal-header" style="background:#1565C0;color:#fff;">
+          <h6 class="modal-title"><i class="bi bi-database-fill-gear"></i> 新增服务类型</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
-          <div class="mb-2">
-            <label class="form-label">名称 <span class="text-danger">*</span></label>
-            <input type="text" name="name" class="form-control form-control-sm" placeholder="如：助浴" required>
+          <div class="mb-3">
+            <label class="form-label">服务名称 <span class="text-danger">*</span></label>
+            <input type="text" name="name" class="form-control" required placeholder="例:上门助浴">
           </div>
-          <div class="mb-2">
+          <div class="mb-3">
             <label class="form-label">分类</label>
-            <select name="category" class="form-select form-select-sm">
-              <option>生活照料</option>
-              <option>医疗护理</option>
-              <option>精神慰藉</option>
-            </select>
+            <input type="text" name="category" class="form-control" placeholder="例:生活照料 / 医疗护理 / 健康管理">
           </div>
-          <div class="mb-2">
-            <label class="form-label">预估时长（分钟）</label>
-            <input type="number" name="estimated_duration" class="form-control form-control-sm" value="60" min="10" max="480">
+          <div class="mb-3">
+            <label class="form-label">预计时长(分钟)</label>
+            <input type="number" name="estimated_duration" class="form-control" value="60" min="10" max="480">
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
-          <button type="submit" class="btn btn-primary btn-sm">确认添加</button>
+          <button type="submit" class="btn btn-primary btn-sm">保存</button>
         </div>
-      </form>
-    </div>
+      </div>
+    </form>
   </div>
 </div>
-{% endblock %}
 
-{% block scripts %}
-<script>
-function showAddModal() { new bootstrap.Modal(document.getElementById('addModal')).show(); }
-</script>
+<!-- ═══ Modal: 新建调度模型 ═════════════════════════════════ -->
+<div class="modal fade" id="modalAddModel" tabindex="-1">
+  <div class="modal-dialog">
+    <form method="post" action="{{ url_for('scheduling.models_create') }}">
+      <div class="modal-content">
+        <div class="modal-header" style="background:#1565C0;color:#fff;">
+          <h6 class="modal-title"><i class="bi bi-sliders2"></i> 新建调度模型</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">模型名称 <span class="text-danger">*</span></label>
+            <input type="text" name="name" class="form-control" required placeholder="例:距离优先模型">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">说明</label>
+            <textarea name="description" class="form-control" rows="2" placeholder="例:优先派单给距离最近的服务商"></textarea>
+          </div>
+          <div class="row g-2">
+            <div class="col-4">
+              <label class="form-label">距离权重</label>
+              <input type="number" name="weight_distance" class="form-control" value="0.4" min="0" max="1" step="0.05">
+            </div>
+            <div class="col-4">
+              <label class="form-label">评分权重</label>
+              <input type="number" name="weight_rating" class="form-control" value="0.3" min="0" max="1" step="0.05">
+            </div>
+            <div class="col-4">
+              <label class="form-label">负载权重</label>
+              <input type="number" name="weight_workload" class="form-control" value="0.3" min="0" max="1" step="0.05">
+            </div>
+          </div>
+          <small class="text-muted">系统会自动归一化(总和为 1)</small>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-primary btn-sm">创建</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}
