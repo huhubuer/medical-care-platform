@@ -249,6 +249,8 @@ def _calc_resolve_chance(days_ago, severity, warning_type, freq_rank):
         return 0.995   # 几乎必然已处理
     elif days_ago > 7:
         base = 0.35
+    else:
+        base = 0.10
 
     # ── ② 严重程度加成 ──
     sev_bonus = {'critical': 0.20, 'high': 0.12, 'medium': 0.00, 'low': -0.08}
