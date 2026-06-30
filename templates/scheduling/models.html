@@ -54,7 +54,13 @@
               </td>
               <td>
                 {% if not m.is_active %}
-                <button class="btn btn-sm btn-outline-success" onclick="location.href='{{ url_for('scheduling.models_activate', mid=m.id) }}'">
+                <button class="btn btn-sm btn-outline-success" onclick="
+                  let f=document.createElement('form');
+                  f.method='POST';
+                  f.action='{{ url_for('scheduling.models_activate', mid=m.id) }}';
+                  document.body.appendChild(f);
+                  f.submit();
+                ">
                   <i class="bi bi-check-circle"></i> 启用
                 </button>
                 <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('确认删除？')){let f=document.createElement('form');f.method='POST';f.action='{{ url_for('scheduling.models_delete', mid=m.id) }}';document.body.appendChild(f);f.submit();}">
