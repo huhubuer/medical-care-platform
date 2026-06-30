@@ -170,7 +170,7 @@
   </a>
 
   <div class="nav-section-label">数据分析</div>
-  <a class="nav-link {% if 'analysis' in (request.endpoint or '') %}active{% endif %}"
+  <a class="nav-link {% if 'analysis' in (request.endpoint or '') and 'analysis.smart_analysis' not in (request.endpoint or '') and 'analysis.db_storage' not in (request.endpoint or '') %}active{% endif %}"
      href="{{ url_for('analysis.index') }}">
     <i class="bi bi-graph-up-arrow"></i> 智能分析中心
   </a>
@@ -178,15 +178,9 @@
      href="{{ url_for('knowledge.index') }}">
     <i class="bi bi-book-fill"></i> 健康知识库
   </a>
-
-  <div class="nav-section-label">大数据层</div>
-  <a class="nav-link {% if request.endpoint=='analysis.db_storage' %}active{% endif %} text-opacity-100"
+  <a class="nav-link {% if request.endpoint=='analysis.db_storage' %}active{% endif %}"
      href="{{ url_for('analysis.db_storage') }}">
     <i class="bi bi-database-fill-gear"></i> 数据库存储统计
-  </a>
-  <a class="nav-link {% if request.endpoint=='analysis.smart_analysis' %}active{% endif %} text-opacity-100"
-     href="{{ url_for('analysis.smart_analysis') }}">
-    <i class="bi bi-cpu-fill"></i> 智能分析中心
   </a>
 
   <div class="nav-section-label">决策调度</div>
