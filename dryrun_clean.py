@@ -8,7 +8,7 @@ from app_factory import create_app
 from models.models import KnowledgeArticle
 
 # 直接复用 clean_tail_now 里的 clean_one
-from clean_tail_now import clean_one, BOUNDARY_KEYWORDS
+from clean_tail_now import clean_one
 
 app = create_app()
 with app.app_context():

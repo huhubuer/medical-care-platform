@@ -283,11 +283,11 @@ if __name__ == '__main__':
     tracker.track(user_id=1, action='resolve_warning', page='/warnings',
                   extra={'warning_id': 42, 'result': '已处置'})
 
-    print(f'\n✅ 操作日志 → logs/app.log（Flume Exec Source 消费）')
-    print(f'✅ 设备日志 → logs/device/*.log（Flume Spooling Source 消费）')
-    print(f'✅ 用户行为 → logs/user_behavior.jsonl + Flume HTTP Source')
-    print(f'\n  Flume Agent 启动命令:')
-    print(f'    flume-ng agent --conf /opt/flume/conf \\')
-    print(f'      --conf-file flume/medical_care_flume.conf \\')
-    print(f'      --name medical_agent -Dflume.root.logger=INFO,console')
+    print('\n✅ 操作日志 → logs/app.log（Flume Exec Source 消费）')
+    print('✅ 设备日志 → logs/device/*.log（Flume Spooling Source 消费）')
+    print('✅ 用户行为 → logs/user_behavior.jsonl + Flume HTTP Source')
+    print('\n  Flume Agent 启动命令:')
+    print('    flume-ng agent --conf /opt/flume/conf \\')
+    print('      --conf-file flume/medical_care_flume.conf \\')
+    print('      --name medical_agent -Dflume.root.logger=INFO,console')
     print('\n🏁 Flume 日志采集模块演示完成！')

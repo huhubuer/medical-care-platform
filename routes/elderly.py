@@ -2,7 +2,6 @@
 Elderly blueprint - 老人管理
 """
 import json
-import os
 import tempfile
 from datetime import datetime
 
@@ -10,7 +9,7 @@ from flask import Blueprint, render_template, request, send_file
 from flask_login import login_required
 from sqlalchemy import desc
 
-from models.models import Doctor, Elderly, HealthRecord, HealthWarning
+from models.models import Doctor, Elderly
 
 elderly_bp = Blueprint('elderly', __name__)
 

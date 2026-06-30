@@ -5,7 +5,6 @@ Docker 文件自动创建脚本
 使用方法：双击运行，或在项目根目录执行 python create_docker_files.py
 """
 import os
-import sys
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 

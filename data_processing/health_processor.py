@@ -10,17 +10,14 @@
 """
 import sys
 import os
-import json
 import warnings
-from datetime import datetime, timedelta
-from typing import Optional, Tuple
+from datetime import datetime
 
 import numpy as np
 import pandas as pd
 import matplotlib
 matplotlib.use('Agg')    # 非GUI后端，避免线程问题
 import matplotlib.pyplot as plt
-import matplotlib.font_manager as fm
 
 # 尝试设置中文字体
 plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei', 'Arial Unicode MS']
@@ -398,8 +395,7 @@ class ReportExporter:
             from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
             from reportlab.lib.units import cm
             from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer,
-                                              Table, TableStyle, PageBreak,
-                                              Image as RLImage)
+                                              Table, TableStyle)
             from reportlab.pdfbase import pdfmetrics
             from reportlab.pdfbase.ttfonts import TTFont
         except ImportError:
@@ -573,7 +569,7 @@ def demo_analysis():
     # 数据质量检查
     cleaner = HealthDataCleaner()
     quality = cleaner.check_quality(df)
-    print(f'\n📋 数据质量报告:')
+    print('\n📋 数据质量报告:')
     print(f'  总行数: {quality["total_rows"]}')
     print(f'  异常值字段: {list(quality["outlier_stats"].keys())}')
     print(f'  缺失值字段: {list(quality["missing_stats"].keys())}')

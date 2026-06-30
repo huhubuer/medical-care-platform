@@ -9,7 +9,7 @@ from flask import Blueprint, jsonify, request
 from flask_login import login_required
 from sqlalchemy import func
 
-from models.models import (Elderly, HealthRecord, HealthWarning,
+from models.models import (db, Elderly, HealthRecord, HealthWarning,
                             MedicalInstitution, Region)
 from utils.cache import cache
 

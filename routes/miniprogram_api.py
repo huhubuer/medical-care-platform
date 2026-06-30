@@ -3,7 +3,6 @@
 ===============================================
 家属通过手机号+关系登录，获取 Token 后查看绑定老人的健康数据
 """
-import json
 import secrets
 from datetime import datetime, timedelta
 

@@ -1,4 +1,4 @@
-"""
+r"""
 修复健康记录 source 分布 —— 让 hospital / wechat 来源有真实数据
 
     原来 init_db.py 只生成了 device 和 manual 两种来源，
@@ -23,7 +23,7 @@ if not os.path.exists(db_path):
     db_path = os.path.join(BASE_DIR, 'instance', 'medical_care_dev.db')
 
 if not os.path.exists(db_path):
-    print(f'[ERROR] 找不到数据库文件，请检查 instance/ 目录')
+    print('[ERROR] 找不到数据库文件，请检查 instance/ 目录')
     exit(1)
 
 # 分布权重（总计 100）

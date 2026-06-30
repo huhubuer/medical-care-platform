@@ -9,9 +9,7 @@ python_analysis.py — 纯 Python 数据分析引擎
   ④ 综合统计摘要
 """
 
-import json
-from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import numpy as np
 import pandas as pd
@@ -143,7 +141,6 @@ def _regression_models(records_df: pd.DataFrame):
         }
 
     df = records_df.copy()
-    feature_cols = ['age', 'bmi', 'heart_rate', 'blood_sugar', 'spo2']
     # 只取记录日期在同一天的分析单元（不再 join elderly 的 age）
     # 简单起见，用 elderly_id 的 record 聚合
     # 实际上 HealthRecord 没有 age，那就用 bmi, heart_rate, blood_sugar, spo2
