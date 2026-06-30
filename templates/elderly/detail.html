@@ -220,7 +220,7 @@
               <td style="font-size:12px;">{{ r.bmi or '—' }}</td>
               <td>
                 <span class="badge bg-light text-secondary" style="font-size:10px;">
-                  {{ {'device':'设备','manual':'手录','hospital':'医院'}.get(r.source,'') }}
+                  {{ {'device':'设备上传','manual':'手动录入','hospital':'医院同步','wechat':'小程序'}.get(r.source,'—') }}
                 </span>
               </td>
             </tr>

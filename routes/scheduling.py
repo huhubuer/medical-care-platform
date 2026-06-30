@@ -368,9 +368,33 @@ def scheduling_analysis():
 @scheduling_bp.route('/scheduling/process')
 @login_required
 def process_list():
-    """调度过程跟踪列表"""
+    """调度过程跟踪列表 - 按工单分组展示"""
+    from collections import OrderedDict
+
     task_id = request.args.get('task_id', type=int)
     action = request.args.get('action', '')
+    status_filter = request.args.get('status', '')
+
+    # ── 状态配置（服务端渲染用）────────────────────
+    STATUS_CFG = {
+        'pending':     {'text': '待派单',   'color': '#9E9E9E', 'bg': '#F5F5F5',
+                        'icon': 'clock'},
+        'assigned':    {'text': '已派单',   'color': '#1976D2', 'bg': '#E3F2FD',
+                        'icon': 'send'},
+        'in_progress': {'text': '进行中',   'color': '#E65100', 'bg': '#FFF3E0',
+                        'icon': 'play-circle'},
+        'completed':   {'text': '已完成',   'color': '#2E7D32', 'bg': '#E8F5E9',
+                        'icon': 'check-circle'},
+        'cancelled':   {'text': '已取消',   'color': '#616161', 'bg': '#EEEEEE',
+                        'icon': 'x-circle'},
+    }
+    ACTION_CFG = {
+        '创建':     {'icon': 'plus-circle',       'color': '#1565C0'},
+        '派单':     {'icon': 'send-fill',          'color': '#0288D1'},
+        '开始服务':  {'icon': 'play-circle-fill',   'color': '#E65100'},
+        '完成':     {'icon': 'check-circle-fill',  'color': '#4CAF50'},
+        '取消':     {'icon': 'x-circle-fill',      'color': '#757575'},
+    }
 
     query = SchedulingProcessLog.query.join(SchedulingTask)
 
@@ -378,15 +402,37 @@ def process_list():
         query = query.filter(SchedulingProcessLog.task_id == task_id)
     if action:
         query = query.filter(SchedulingProcessLog.action == action)
+    if status_filter:
+        query = query.filter(SchedulingTask.status == status_filter)
 
-    logs = query.order_by(SchedulingProcessLog.created_at.desc()).limit(100).all()
+    logs = query.order_by(SchedulingProcessLog.created_at.desc()).limit(300).all()
+
+    # ── 按工单分组（保持最新活动时间排序）─────────────
+    grouped = OrderedDict()
+    for log in logs:
+        tid = log.task_id
+        if tid not in grouped:
+            grouped[tid] = {
+                'task': log.task,
+                'logs': [],
+                'effective_status': None,   # 从最后一条日志推导
+            }
+        grouped[tid]['logs'].append(log)
+
+    # 每个工单：按时间正序排列 + 推导有效状态（取最后一条 to_status）
+    for g in grouped.values():
+        g['logs'].sort(key=lambda x: x.created_at)
+        last_log = g['logs'][-1]
+        g['effective_status'] = last_log.to_status or (g['task'].status or 'pending')
 
     # 工单列表（用于筛选下拉）
     tasks = SchedulingTask.query.order_by(SchedulingTask.id.desc()).limit(50).all()
 
     return render_template('scheduling/process.html',
-                           logs=logs, tasks=tasks,
-                           task_id=task_id, action=action)
+                           grouped=grouped, tasks=tasks,
+                           task_id=task_id, action=action,
+                           status_filter=status_filter,
+                           STATUS_CFG=STATUS_CFG, ACTION_CFG=ACTION_CFG)
 
 
 # ══════════════════════════════════════════════
