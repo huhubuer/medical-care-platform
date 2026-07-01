@@ -3,10 +3,10 @@
 {% block page_title %}综合仪表盘{% endblock %}
 
 {% block content %}
-<!-- ══ 统计卡片行 ══════════════════════════════════════════ -->
+<!-- ══ 统计卡片行(点击钻取详情) ══════════════════════════════════════════ -->
 <div class="row g-3 mb-4">
   <div class="col-xl-3 col-sm-6">
-    <div class="stat-card">
+    <div class="stat-card" style="cursor:pointer;" onclick="openCardDetail('elderly')" title="点击查看老人详情">
       <div class="icon-box" style="background:#E3F2FD;">
         <i class="bi bi-people-fill" style="color:#1565C0;"></i>
       </div>
@@ -18,7 +18,7 @@
     </div>
   </div>
   <div class="col-xl-3 col-sm-6">
-    <div class="stat-card">
+    <div class="stat-card" style="cursor:pointer;" onclick="openCardDetail('warning')" title="点击查看预警详情">
       <div class="icon-box" style="background:#FFF3E0;">
         <i class="bi bi-bell-fill" style="color:#E65100;"></i>
       </div>
@@ -30,7 +30,7 @@
     </div>
   </div>
   <div class="col-xl-3 col-sm-6">
-    <div class="stat-card">
+    <div class="stat-card" style="cursor:pointer;" onclick="openCardDetail('today')" title="点击查看今日记录">
       <div class="icon-box" style="background:#E8F5E9;">
         <i class="bi bi-clipboard2-pulse-fill" style="color:#2E7D32;"></i>
       </div>
@@ -42,7 +42,7 @@
     </div>
   </div>
   <div class="col-xl-3 col-sm-6">
-    <div class="stat-card">
+    <div class="stat-card" style="cursor:pointer;" onclick="openCardDetail('institution')" title="点击查看医疗机构">
       <div class="icon-box" style="background:#F3E5F5;">
         <i class="bi bi-hospital-fill" style="color:#6A1B9A;"></i>
       </div>
@@ -50,6 +50,21 @@
         <div class="stat-value" style="color:#6A1B9A;">{{ institution_count }}</div>
         <div class="stat-label">接入医疗机构</div>
         <div class="stat-trend text-muted">医养资源联通</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 统计卡片钻取详情弹窗 ══════════════════════════════════════════ -->
+<div class="modal fade" id="cardDetailModal" tabindex="-1">
+  <div class="modal-dialog modal-xl" style="max-height:90vh;">
+    <div class="modal-content" style="max-height:90vh;">
+      <div class="modal-header">
+        <h5 class="modal-title" id="cardDetailTitle">详情</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="cardDetailBody" style="overflow-y:auto;max-height:calc(90vh - 120px);">
+        <div class="text-center text-muted py-5"><i class="bi bi-arrow-clockwise"></i> 加载中...</div>
       </div>
     </div>
   </div>
@@ -603,5 +618,153 @@ function resolveWarning(wid, btn) {
   });
   window.addEventListener('resize', () => chart.resize());
 })();
+</script>
+
+<script>
+// ══ 统计卡片钻取详情弹窗 ══
+const CARD_TITLES = {
+  elderly: '在册老人详情',
+  warning: '待处理健康预警详情',
+  today: '今日健康记录详情',
+  institution: '接入医疗机构详情',
+};
+const CARD_ACCENT = {
+  elderly: '#1565C0', warning: '#E65100', today: '#2E7D32', institution: '#6A1B9A'
+};
+let _cardModal = null;
+let _cardCharts = [];
+
+function openCardDetail(card) {
+  document.getElementById('cardDetailTitle').textContent = CARD_TITLES[card] || '详情';
+  document.getElementById('cardDetailBody').innerHTML =
+    '<div class="text-center text-muted py-5"><i class="bi bi-arrow-clockwise"></i> 加载中...</div>';
+  _cardCharts.forEach(c => c.dispose());
+  _cardCharts = [];
+  if (!_cardModal) {
+    _cardModal = new bootstrap.Modal(document.getElementById('cardDetailModal'));
+  }
+  _cardModal.show();
+
+  fetch('/api/dashboard/card-detail?card=' + card, { credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(data => renderCardDetail(card, data))
+    .catch(err => {
+      document.getElementById('cardDetailBody').innerHTML =
+        '<div class="alert alert-danger">加载失败:' + err.message + '</div>';
+    });
+}
+
+function renderCardDetail(card, data) {
+  const accent = CARD_ACCENT[card] || '#1565C0';
+  const total = data.total || 0;
+  const distArr = data.age_buckets || data.severity_dist || data.source_dist || data.type_dist || [];
+  const distLabel = {
+    elderly: '年龄段分布', warning: '严重程度分布',
+    today: '数据来源分布', institution: '机构类型分布'
+  }[card];
+  const distChartId = 'card-dist-chart-' + Date.now();
+  const listChartId = 'card-list-chart-' + Date.now();
+  const hasList = data.list && data.list.length > 0;
+  const listHeaders = {
+    elderly: '<th>姓名</th><th>年龄</th><th>性别</th><th>健康状态</th><th>护理级别</th><th>社区</th>',
+    warning: '<th>老人</th><th>类型</th><th>严重度</th><th>时间</th><th>预警信息</th>',
+    today:   '<th>老人</th><th>来源</th><th>设备</th><th>时间</th><th>关键体征</th>',
+    institution: '<th>名称</th><th>类型</th><th>等级</th><th>床位</th><th>地址</th>'
+  }[card];
+  const riskStyle = {
+    normal: 'bg-success', warning: 'bg-warning text-dark', critical: 'bg-danger'
+  };
+  const sevStyle = { critical: 'bg-danger', high: 'bg-warning text-dark', medium: 'bg-info', low: 'bg-secondary' };
+  const sourceMap = { device: 'IoT设备', manual: '手工录入', hospital: '医院同步', wechat: '小程序' };
+
+  const distBarRows = (data.age_buckets || data.level_dist || []).map(x =>
+    `<tr><td>${x.name}</td><td class="text-end">${x.value}</td><td>${((x.value/total)*100).toFixed(1)}%</td></tr>`
+  ).join('');
+
+  let html = `
+    <div class="row g-3 mb-3">
+      <div class="col-md-3">
+        <div class="p-3 text-center rounded" style="background:${accent}15;border-left:4px solid ${accent};">
+          <div class="text-muted small">总数</div>
+          <div class="fs-3 fw-bold" style="color:${accent};">${total}</div>
+        </div>
+      </div>
+      <div class="col-md-9">
+        <div id="${distChartId}" style="height:220px;width:100%;"></div>
+      </div>
+    </div>
+  `;
+  if (distBarRows) {
+    html += `
+      <div class="row g-3 mb-3">
+        <div class="col-12">
+          <h6 class="text-muted small">${card==='elderly'?'年龄段':card==='institution'?'等级分布':''}</h6>
+          <table class="table table-sm table-striped">
+            <thead><tr><th>类别</th><th class="text-end">人数</th><th>占比</th></tr></thead>
+            <tbody>${distBarRows}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+  if (hasList) {
+    const listRows = data.list.map(r => {
+      if (card === 'elderly') {
+        return `<tr><td>${r.name}</td><td>${r.age||'-'}</td><td>${r.gender||'-'}</td>
+          <td><span class="badge ${riskStyle[r.risk]||'bg-secondary'}">${r.risk}</span></td>
+          <td>${r.care}</td><td>${r.community}</td></tr>`;
+      } else if (card === 'warning') {
+        return `<tr><td>${r.elderly}</td><td>${r.type}</td>
+          <td><span class="badge ${sevStyle[r.severity]||'bg-secondary'}">${r.severity}</span></td>
+          <td>${r.time}</td><td class="text-truncate" style="max-width:200px;" title="${r.message}">${r.message}</td></tr>`;
+      } else if (card === 'today') {
+        return `<tr><td>${r.name}</td><td>${sourceMap[r.source]||r.source}</td><td>${r.device}</td>
+          <td>${r.time}</td><td><small>${r.vitals}</small></td></tr>`;
+      } else if (card === 'institution') {
+        return `<tr><td>${r.name}</td><td>${r.type}</td><td>${r.level}</td>
+          <td>${r.beds}</td><td class="text-truncate" style="max-width:200px;" title="${r.address}">${r.address}</td></tr>`;
+      }
+    }).join('');
+    html += `
+      <div class="row g-3">
+        <div class="col-12">
+          <h6 class="text-muted small">前 10 条详情</h6>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover">
+              <thead class="table-light"><tr>${listHeaders}</tr></thead>
+              <tbody>${listRows}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  } else {
+    html += '<div class="text-center text-muted py-3">暂无明细数据</div>';
+  }
+  document.getElementById('cardDetailBody').innerHTML = html;
+
+  if (distArr.length > 0) {
+    // modal 完全展开后(animation 结束)再 init chart,避免宽度为 0
+    const initChart = () => {
+      const el = document.getElementById(distChartId);
+      if (!el || el.clientWidth === 0) return false;
+      const c = echarts.init(el, null, {renderer: 'canvas'});
+      _cardCharts.push(c);
+      c.setOption({
+        tooltip: { trigger: 'item' },
+        legend: { bottom: 0, type: 'scroll' },
+        series: [{
+          type: 'pie', radius: ['30%', '55%'], center: ['50%', '45%'],
+          data: distArr.map(x => ({ name: x.name, value: x.value })),
+          label: { formatter: '{b}\n{d}%', fontSize: 11 },
+          color: ['#1565C0', '#E65100', '#2E7D32', '#6A1B9A', '#D32F2F', '#00838F', '#EF6C00']
+        }]
+      });
+      return true;
+    };
+    // bootstrap modal 动画 150ms + 缓冲
+    setTimeout(() => { if (!initChart()) setTimeout(initChart, 300); }, 200);
+  }
+}
 </script>
 {% endblock %}
