@@ -841,11 +841,8 @@ def append_daily_records():
             latest = HealthRecord.query.filter_by(elderly_id=e.id)\
                         .order_by(desc(HealthRecord.record_date)).first()
             base_date = latest.record_date if latest else today
-            # 新记录日期 = 最新记录日期 + 1 天（确保不会重复当天）
-            new_date = base_date + timedelta(days=1)
-            # 如果新日期已经是今天或未来，跳到明天
-            if new_date.date() >= today.date():
-                new_date = today + timedelta(days=1)
+            # 新记录日期 = 最新记录日期 + 3 天（与初始数据保持统一 3 天间隔）
+            new_date = base_date + timedelta(days=3)
 
             # 基于老人慢性病情况调整基线
             has_hyper = '高血压' in (e.get_chronic_diseases() or [])
@@ -958,5 +955,12 @@ def _generate_warnings_for_new_records():
 if __name__ == '__main__':
     if '--append-daily' in sys.argv:
         append_daily_records()
+    elif '--cleanup-append' in sys.argv:
+        with app.app_context():
+            cutoff = datetime(2026, 6, 30, 0, 0, 0)
+            rc = HealthRecord.query.filter(HealthRecord.record_date >= cutoff).delete()
+            wc = HealthWarning.query.filter(HealthWarning.created_at >= cutoff).delete()
+            db.session.commit()
+            print(f'[OK] 已清理 {rc} 条追加健康记录、{wc} 条追加预警')
     else:
         init_database()
