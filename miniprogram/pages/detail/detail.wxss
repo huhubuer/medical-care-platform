@@ -1,0 +1,160 @@
+/* pages/detail/detail.wxss */
+.detail-page {
+  min-height: 100vh;
+  padding-bottom: 40rpx;
+}
+
+.loading-box {
+  text-align: center;
+  padding: 120rpx 0;
+  color: #999;
+}
+
+/* 基础信息 */
+.info-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.elderly-name {
+  font-size: 38rpx;
+  font-weight: bold;
+}
+
+.info-meta {
+  margin-top: 8rpx;
+  font-size: 26rpx;
+  color: #888;
+}
+
+/* 生命体征网格 */
+.vital-grid {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 16rpx 24rpx;
+  gap: 16rpx;
+}
+
+.vital-item {
+  flex: 1;
+  min-width: calc(50% - 24rpx);
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx 16rpx;
+  text-align: center;
+  box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.05);
+}
+
+.vital-label {
+  display: block;
+  font-size: 24rpx;
+  color: #999;
+  margin-bottom: 8rpx;
+}
+
+.vital-value {
+  font-size: 44rpx;
+  font-weight: bold;
+  color: #2B7AE0;
+}
+
+.vital-unit {
+  display: block;
+  font-size: 22rpx;
+  color: #bbb;
+  margin-top: 4rpx;
+}
+
+/* 趋势图 */
+.section-title {
+  display: block;
+  font-size: 30rpx;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 20rpx;
+}
+
+.trend-canvas {
+  width: 100%;
+  height: 300rpx;
+}
+
+/* 预警列表 */
+.warn-item {
+  display: flex;
+  align-items: flex-start;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #f5f5f5;
+}
+
+.warn-item:last-child {
+  border-bottom: none;
+}
+
+.warn-left {
+  margin-right: 16rpx;
+  padding-top: 4rpx;
+}
+
+.warn-body {
+  flex: 1;
+}
+
+.warn-msg {
+  display: block;
+  font-size: 28rpx;
+  color: #444;
+  line-height: 1.6;
+}
+
+.warn-time {
+  display: block;
+  font-size: 22rpx;
+  color: #bbb;
+  margin-top: 6rpx;
+}
+
+/* 紧急联系人 */
+.emergency-bar {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(135deg, #fff5f5, #fff);
+  border: 1rpx solid #ffd6d6;
+}
+
+.emergency-bar:active {
+  background: #fff0f0;
+}
+
+.emergency-icon {
+  font-size: 48rpx;
+  color: #f5222d;
+  margin-right: 24rpx;
+}
+
+.emergency-info {
+  flex: 1;
+}
+
+.emergency-name {
+  display: block;
+  font-size: 28rpx;
+  color: #333;
+}
+
+.emergency-phone {
+  display: block;
+  font-size: 24rpx;
+  color: #999;
+  margin-top: 4rpx;
+}
+
+.emergency-call {
+  color: #f5222d;
+  font-size: 28rpx;
+  font-weight: bold;
+  padding: 12rpx 28rpx;
+  border: 2rpx solid #f5222d;
+  border-radius: 40rpx;
+}

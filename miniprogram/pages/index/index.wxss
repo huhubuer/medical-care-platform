@@ -1,0 +1,269 @@
+/* pages/index/index.wxss */
+
+.container {
+  padding: 24rpx;
+  padding-bottom: 140rpx;
+}
+
+/* 头部 */
+.header {
+  background: linear-gradient(135deg, #4CAF50, #2E7D32);
+  border-radius: 20rpx;
+  padding: 40rpx 32rpx;
+  margin-bottom: 32rpx;
+  color: #fff;
+}
+
+.header-left {
+  display: flex;
+  flex-direction: column;
+}
+
+.greeting {
+  font-size: 40rpx;
+  font-weight: bold;
+}
+
+.subtitle {
+  font-size: 26rpx;
+  opacity: 0.85;
+  margin-top: 8rpx;
+}
+
+/* 区块标题 */
+.section-title {
+  font-size: 32rpx;
+  font-weight: bold;
+  color: #333;
+  margin: 32rpx 0 20rpx;
+}
+
+/* 健康指标网格 */
+.health-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16rpx;
+}
+
+.health-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx 16rpx;
+  text-align: center;
+  box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.06);
+  border-left: 6rpx solid #4CAF50;
+}
+
+.health-card.warning {
+  border-left-color: #F44336;
+}
+
+.health-label {
+  font-size: 22rpx;
+  color: #999;
+  display: block;
+}
+
+.health-value {
+  font-size: 40rpx;
+  font-weight: bold;
+  color: #333;
+  display: block;
+  margin: 8rpx 0;
+}
+
+.health-unit {
+  font-size: 20rpx;
+  color: #bbb;
+}
+
+/* 老人列表 */
+.elderly-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.elderly-card {
+  display: flex;
+  align-items: center;
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 28rpx 24rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.06);
+}
+
+.elderly-avatar {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #4CAF50, #2E7D32);
+  color: #fff;
+  font-size: 36rpx;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 24rpx;
+  flex-shrink: 0;
+}
+
+.elderly-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.elderly-name {
+  font-size: 32rpx;
+  font-weight: bold;
+  color: #333;
+}
+
+.elderly-age {
+  font-size: 24rpx;
+  color: #999;
+  margin-top: 4rpx;
+}
+
+.elderly-status {
+  display: flex;
+  align-items: center;
+  margin-right: 16rpx;
+}
+
+.status-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  margin-right: 8rpx;
+}
+
+.elderly-status.normal .status-dot { background: #4CAF50; }
+.elderly-status.warning .status-dot { background: #FF9800; }
+.elderly-status.danger .status-dot { background: #F44336; }
+
+.status-text {
+  font-size: 22rpx;
+}
+
+.elderly-status.normal .status-text { color: #4CAF50; }
+.elderly-status.warning .status-text { color: #FF9800; }
+.elderly-status.danger .status-text { color: #F44336; }
+
+.arrow-right {
+  font-size: 36rpx;
+  color: #ccc;
+  font-weight: bold;
+}
+
+/* 预警列表 */
+.alert-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.alert-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #fff;
+  border-radius: 12rpx;
+  padding: 24rpx;
+  border-left: 8rpx solid #FFC107;
+  box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.04);
+}
+
+.alert-card.resolved {
+  border-left-color: #ccc;
+  opacity: 0.65;
+}
+
+.alert-card.moderate {
+  border-left-color: #FF9800;
+}
+
+.alert-card.severe {
+  border-left-color: #F44336;
+}
+
+.alert-left {
+  display: flex;
+  flex-direction: column;
+}
+
+.alert-level {
+  font-size: 24rpx;
+  font-weight: bold;
+}
+
+.alert-elderly {
+  font-size: 26rpx;
+  color: #333;
+  font-weight: bold;
+}
+
+.alert-type {
+  font-size: 24rpx;
+  color: #666;
+  margin-top: 4rpx;
+}
+
+.alert-right {
+  display: flex;
+  align-items: center;
+}
+
+.alert-status {
+  font-size: 22rpx;
+  color: #999;
+  margin-right: 8rpx;
+}
+
+.alert-status.pending {
+  color: #F44336;
+  font-weight: bold;
+}
+
+.alert-arrow {
+  font-size: 32rpx;
+  color: #ccc;
+}
+
+/* 悬浮按钮 */
+.fab {
+  position: fixed;
+  right: 40rpx;
+  bottom: 160rpx;
+  background: linear-gradient(135deg, #4CAF50, #2E7D32);
+  border-radius: 50rpx;
+  padding: 20rpx 36rpx;
+  display: flex;
+  align-items: center;
+  box-shadow: 0 8rpx 24rpx rgba(76,175,80,0.4);
+  z-index: 100;
+}
+
+.fab-icon {
+  font-size: 36rpx;
+  color: #fff;
+  font-weight: bold;
+  margin-right: 8rpx;
+}
+
+.fab-text {
+  font-size: 26rpx;
+  color: #fff;
+}
+
+/* 空状态 */
+.empty {
+  text-align: center;
+  padding: 60rpx 0;
+}
+
+.empty-text {
+  font-size: 26rpx;
+  color: #ccc;
+}

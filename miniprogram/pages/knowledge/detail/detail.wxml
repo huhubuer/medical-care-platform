@@ -1,0 +1,18 @@
+<!-- pages/knowledge/detail.wxml -->
+<view class="container">
+  <view class="article-header">
+    <text class="article-title">{{article.title}}</text>
+    <view class="article-meta">
+      <text class="meta-source">{{article.source}}</text>
+      <text class="meta-date">{{article.publish_date}}</text>
+    </view>
+  </view>
+
+  <view class="article-content">
+    <rich-text nodes="{{article.content}}"></rich-text>
+  </view>
+
+  <view class="article-tags" wx:if="{{article.tags}}">
+    <text class="tag" wx:for="{{article.tagsList}}" wx:key="*this">{{item}}</text>
+  </view>
+</view>

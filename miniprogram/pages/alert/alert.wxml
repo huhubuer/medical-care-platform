@@ -1,0 +1,47 @@
+<!-- pages/alert/alert.wxml -->
+<view class="alert-page">
+  <!-- 汇总条 -->
+  <view class="summary-bar">
+    <text class="summary-num">{{total}}</text>
+    <text class="summary-text">条未处理，共{{allTotal}}条预警</text>
+  </view>
+
+  <view class="dispatch-entry" bindtap="goDispatch">
+    <text class="dispatch-icon">📋</text>
+    <text class="dispatch-text">查看服务派单记录</text>
+    <text class="dispatch-arrow">›</text>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading-box"><text>加载中...</text></view>
+
+  <view wx:elif="{{warnings.length === 0}}" class="empty">
+    <text class="empty-icon">✅</text>
+    <text>暂无预警，家人健康状态良好</text>
+  </view>
+
+  <block wx:else>
+    <view wx:for="{{warnings}}" wx:key="id"
+          class="alert-card card {{item.is_resolved ? 'resolved-card' : ''}}"
+          data-elderly-id="{{item.elderly_id}}"
+          bindtap="onTapWarn">
+
+      <view class="alert-header">
+        <text wx:if="{{item.is_resolved}}" class="tag tag-resolved">已处置</text>
+        <text wx:else class="tag {{item.severity === 'critical' || item.severity === 'high' ? 'tag-critical' : item.severity === 'medium' ? 'tag-warning' : 'tag-normal'}}">
+          {{item.severity === 'critical' ? '紧急' : item.severity === 'high' ? '高' : item.severity === 'medium' ? '中' : '低'}}
+        </text>
+        <text class="alert-type">{{item.type === 'high_bp' ? '高血压预警' : item.type === 'high_sugar' ? '高血糖预警' : item.type === 'low_spo2' ? '低血氧预警' : item.type === 'arrhythmia' ? '心律异常' : item.type}}</text>
+        <text class="alert-elderly">{{item.elderly_name}}</text>
+      </view>
+
+      <view class="alert-body">
+        <text class="alert-msg">{{item.message}}</text>
+      </view>
+
+      <view class="alert-footer">
+        <text class="alert-time">{{item.time}}</text>
+        <text class="alert-action">查看详情 ›</text>
+      </view>
+    </view>
+  </block>
+</view>

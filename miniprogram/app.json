@@ -1,0 +1,53 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/detail/detail",
+    "pages/alert/alert",
+    "pages/knowledge/knowledge",
+    "pages/knowledge/detail/detail",
+    "pages/health-input/health-input",
+    "pages/login/login",
+    "pages/mine/mine",
+    "pages/dispatch/dispatch",
+    "pages/dispatch/create"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#4CAF50",
+    "navigationBarTitleText": "智慧医养",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f5f5f5"
+  },
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#4CAF50",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "images/tab-home.png",
+        "selectedIconPath": "images/tab-home-active.png"
+      },
+      {
+        "pagePath": "pages/knowledge/knowledge",
+        "text": "健康知识",
+        "iconPath": "images/tab-knowledge.png",
+        "selectedIconPath": "images/tab-knowledge-active.png"
+      },
+      {
+        "pagePath": "pages/alert/alert",
+        "text": "预警中心",
+        "iconPath": "images/tab-alert.png",
+        "selectedIconPath": "images/tab-alert-active.png"
+      },
+      {
+        "pagePath": "pages/mine/mine",
+        "text": "我的",
+        "iconPath": "images/tab-mine.png",
+        "selectedIconPath": "images/tab-mine-active.png"
+      }
+    ]
+  },
+  "sitemapLocation": "sitemap.json"
+}

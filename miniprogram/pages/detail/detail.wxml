@@ -1,0 +1,103 @@
+<!-- pages/detail/detail.wxml -->
+<view class="detail-page">
+  <view wx:if="{{loading}}" class="loading-box"><text>加载中...</text></view>
+
+  <block wx:elif="{{elderly}}">
+    <!-- 基础信息 -->
+    <view class="info-card card">
+      <view class="info-top">
+        <text class="elderly-name">{{elderly.name}}</text>
+        <text class="tag {{elderly.health_status === 'normal' ? 'tag-normal' : elderly.health_status === 'warning' ? 'tag-warning' : 'tag-critical'}}">
+          {{elderly.health_status === 'normal' ? '正常' : elderly.health_status === 'warning' ? '注意' : '危险'}}
+        </text>
+      </view>
+      <view class="info-meta">
+        <text>{{elderly.gender}} · {{elderly.age}}岁</text>
+        <text wx:if="{{elderly.chronic_diseases.length > 0}}"> · {{elderly.chronic_diseases.join('、')}}</text>
+      </view>
+    </view>
+
+    <!-- 生命体征卡片 -->
+    <view class="vital-grid" wx:if="{{current.systolic_bp}}">
+      <view class="vital-item">
+        <text class="vital-label">收缩压</text>
+        <text class="vital-value">{{current.systolic_bp}}</text>
+        <text class="vital-unit">mmHg</text>
+      </view>
+      <view class="vital-item">
+        <text class="vital-label">舒张压</text>
+        <text class="vital-value">{{current.diastolic_bp}}</text>
+        <text class="vital-unit">mmHg</text>
+      </view>
+      <view class="vital-item">
+        <text class="vital-label">心率</text>
+        <text class="vital-value">{{current.heart_rate}}</text>
+        <text class="vital-unit">bpm</text>
+      </view>
+      <view class="vital-item">
+        <text class="vital-label">血糖</text>
+        <text class="vital-value">{{current.blood_sugar}}</text>
+        <text class="vital-unit">mmol/L</text>
+      </view>
+      <view class="vital-item">
+        <text class="vital-label">血氧</text>
+        <text class="vital-value">{{current.spo2}}</text>
+        <text class="vital-unit">%</text>
+      </view>
+      <view class="vital-item" wx:if="{{current.steps}}">
+        <text class="vital-label">步数</text>
+        <text class="vital-value">{{current.steps}}</text>
+        <text class="vital-unit">步</text>
+      </view>
+    </view>
+
+    <view class="card" wx:elif="{{!current.systolic_bp}}">
+      <text style="color:#999;">暂无健康数据</text>
+    </view>
+
+    <!-- 血压趋势图 -->
+    <view class="card" wx:if="{{trend.dates.length > 0}}">
+      <text class="section-title">近7天血压趋势</text>
+      <canvas canvas-id="trend-canvas"
+              id="trend-canvas"
+              style="width:100%;height:400rpx;"
+              class="trend-canvas"></canvas>
+    </view>
+
+    <!-- 近期预警 -->
+    <view class="card" wx:if="{{warnings.length > 0}}">
+      <text class="section-title">近期预警</text>
+      <view wx:for="{{warnings}}" wx:key="id" class="warn-item">
+        <view class="warn-left">
+          <text class="tag {{item.severity === 'critical' || item.severity === 'high' ? 'tag-critical' : 'tag-warning'}}">
+            {{item.severity === 'critical' ? '紧急' : item.severity === 'high' ? '高' : item.severity === 'medium' ? '中' : '低'}}
+          </text>
+        </view>
+        <view class="warn-body">
+          <text class="warn-msg">{{item.message}}</text>
+          <text class="warn-time">{{item.time}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 紧急联系人 -->
+    <view class="card emergency-bar" wx:if="{{elderly.emergency_phone}}"
+          bindtap="onCallEmergency">
+      <text class="emergency-icon">☎</text>
+      <view class="emergency-info">
+        <text class="emergency-name">{{elderly.emergency_contact || '紧急联系人'}}</text>
+        <text class="emergency-phone">{{elderly.emergency_phone}}</text>
+      </view>
+      <text class="emergency-call">拨打</text>
+    </view>
+
+    <!-- 更新时间 -->
+    <view class="card" wx:if="{{current.record_time}}">
+      <text style="color:#bbb;font-size:24rpx;">数据更新时间：{{current.record_time}}</text>
+    </view>
+  </block>
+
+  <view wx:else class="empty">
+    <text>{{errorMsg || '数据加载失败'}}</text>
+  </view>
+</view>

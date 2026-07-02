@@ -1,0 +1,49 @@
+<!-- pages/dispatch/dispatch.wxml -->
+<view class="dispatch-page">
+  <view class="header-bar">
+    <text class="header-title">服务派单记录</text>
+    <view class="create-btn" bindtap="goCreate">+ 新建工单</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading-box"><text>加载中...</text></view>
+
+  <view wx:elif="{{tasks.length === 0}}" class="empty">
+    <text class="empty-icon">📋</text>
+    <text>暂无服务工单</text>
+  </view>
+
+  <block wx:else>
+    <view wx:for="{{tasks}}" wx:key="id" class="task-card">
+      <view class="task-header">
+        <text class="task-no">{{item.task_no}}</text>
+        <text class="status status-{{item.status}}">{{item.status_text}}</text>
+      </view>
+      <view class="task-body">
+        <view class="task-row">
+          <text class="label">老人</text>
+          <text class="value">{{item.elderly_name}}</text>
+        </view>
+        <view class="task-row">
+          <text class="label">服务类型</text>
+          <text class="value">{{item.service_type}}</text>
+        </view>
+        <view class="task-row">
+          <text class="label">预约日期</text>
+          <text class="value">{{item.scheduled_date}}</text>
+        </view>
+        <view class="task-row">
+          <text class="label">服务商</text>
+          <text class="value">{{item.provider_name}}</text>
+        </view>
+        <view class="task-row">
+          <text class="label">得分</text>
+          <text class="value">{{item.final_score}}</text>
+        </view>
+      </view>
+      <view class="task-footer">
+        <text class="priority priority-{{item.priority}}">{{item.priority_text}}</text>
+        <text class="task-time">{{item.created_at}}</text>
+      </view>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,52 @@
+<!-- pages/dispatch/create.wxml -->
+<view class="create-page">
+  <view class="form-title">新建服务工单</view>
+
+  <view class="form-group">
+    <text class="form-label">为谁申请服务</text>
+    <picker wx:if="{{!isElderly && elderlyList.length > 0}}" range="{{elderlyNames}}" value="{{elderlyIndex}}" bindchange="onElderlyChange">
+      <view class="picker">{{elderlyNames[elderlyIndex] || '请选择老人'}}</view>
+    </picker>
+    <view wx:else class="picker">{{elderlyNames[0] || '请选择老人'}}</view>
+  </view>
+
+  <view class="form-group">
+    <text class="form-label">服务类型 *</text>
+    <picker range="{{serviceTypeNames}}" value="{{serviceIndex}}" bindchange="onServiceChange">
+      <view class="picker">{{serviceTypeNames[serviceIndex] || '请选择服务'}}</view>
+    </picker>
+  </view>
+
+  <view class="form-group">
+    <text class="form-label">预约日期 *</text>
+    <picker mode="date" value="{{scheduledDate}}" start="{{today}}" bindchange="onDateChange">
+      <view class="picker">{{scheduledDate || '请选择日期'}}</view>
+    </picker>
+  </view>
+
+  <view class="form-group">
+    <text class="form-label">优先级</text>
+    <picker range="{{priorityOptions}}" value="{{priorityIndex}}" bindchange="onPriorityChange">
+      <view class="picker">{{priorityOptions[priorityIndex]}}</view>
+    </picker>
+  </view>
+
+  <view class="form-group">
+    <text class="form-label">时间段</text>
+    <picker range="{{timeSlotOptions}}" value="{{timeSlotIndex}}" bindchange="onTimeSlotChange">
+      <view class="picker">{{timeSlotOptions[timeSlotIndex]}}</view>
+    </picker>
+  </view>
+
+  <view class="form-group">
+    <text class="form-label">地址</text>
+    <input class="form-input" value="{{address}}" placeholder="请输入服务地址" bindinput="onInput" data-field="address" />
+  </view>
+
+  <view class="form-group">
+    <text class="form-label">备注</text>
+    <textarea class="form-textarea" value="{{remark}}" placeholder="其他说明..." bindinput="onInput" data-field="remark" maxlength="200" />
+  </view>
+
+  <button class="submit-btn" bindtap="submit" disabled="{{submitting}}">{{submitting ? '提交中...' : '确认创建'}}</button>
+</view>

@@ -1,0 +1,53 @@
+<!-- pages/mine/mine.wxml -->
+<view class="container">
+  <view class="profile-header">
+    <view class="avatar">{{userName[0] || '用'}}</view>
+    <view class="profile-info">
+      <text class="name">{{userName || '用户'}}</text>
+      <text class="role">{{isElderly ? '老人' : '家属'}}</text>
+    </view>
+  </view>
+
+  <view class="menu-list">
+    <view class="menu-item" bindtap="goHealthInput">
+      <text class="menu-icon">📝</text>
+      <text class="menu-text">录入健康数据</text>
+      <text class="menu-arrow">›</text>
+    </view>
+
+    <view class="menu-item" bindtap="goKnowledge">
+      <text class="menu-icon">📚</text>
+      <text class="menu-text">健康知识库</text>
+      <text class="menu-arrow">›</text>
+    </view>
+
+    <view class="menu-item" bindtap="goAlerts">
+      <text class="menu-icon">⚠️</text>
+      <text class="menu-text">预警中心</text>
+      <view class="menu-badge" wx:if="{{unresolvedCount > 0}}">{{unresolvedCount}}</view>
+      <text class="menu-arrow">›</text>
+    </view>
+
+    <view class="menu-item" bindtap="goDispatch">
+      <text class="menu-icon">📋</text>
+      <text class="menu-text">服务派单</text>
+      <text class="menu-arrow">›</text>
+    </view>
+
+    <view class="menu-item" wx:if="{{isElderly}}" bindtap="goMyHealth">
+      <text class="menu-icon">💓</text>
+      <text class="menu-text">我的健康数据</text>
+      <text class="menu-arrow">›</text>
+    </view>
+  </view>
+
+  <view class="menu-list">
+    <view class="menu-item" bindtap="showAbout">
+      <text class="menu-icon">ℹ️</text>
+      <text class="menu-text">关于系统</text>
+      <text class="menu-arrow">›</text>
+    </view>
+  </view>
+
+  <button class="logout-btn" bindtap="handleLogout">退出登录</button>
+</view>

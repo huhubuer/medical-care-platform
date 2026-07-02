@@ -137,6 +137,10 @@ class Elderly(db.Model):
     device_id = db.Column(db.String(50))    # 绑定IoT设备编号
     wechat_openid = db.Column(db.String(100))
 
+    # 老人端小程序登录 token
+    token = db.Column(db.String(128))
+    token_expire = db.Column(db.DateTime)
+
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
 

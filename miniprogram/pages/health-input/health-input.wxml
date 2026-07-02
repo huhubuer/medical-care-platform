@@ -1,0 +1,50 @@
+<!-- pages/health-input/health-input.wxml -->
+<view class="container">
+  <view class="page-title">录入健康数据</view>
+  <view class="subtitle">请填写今日健康测量结果</view>
+
+  <!-- 选择老人（家属视角） -->
+  <view class="form-group" wx:if="{{!isElderly && elderlyList.length > 1}}">
+    <text class="label">选择老人</text>
+    <picker mode="selector" range="{{elderlyList}}" range-key="name" bindchange="onElderlyChange">
+      <view class="picker">{{selectedElderlyName || '请选择'}}</view>
+    </picker>
+  </view>
+
+  <view class="form-group">
+    <text class="label">收缩压（高压）mmHg</text>
+    <input class="input" type="digit" placeholder="如：125" value="{{systolicBp}}" bindinput="onInput" data-field="systolicBp" />
+  </view>
+
+  <view class="form-group">
+    <text class="label">舒张压（低压）mmHg</text>
+    <input class="input" type="digit" placeholder="如：80" value="{{diastolicBp}}" bindinput="onInput" data-field="diastolicBp" />
+  </view>
+
+  <view class="form-group">
+    <text class="label">血糖 mmol/L</text>
+    <input class="input" type="digit" placeholder="如：5.8" value="{{bloodSugar}}" bindinput="onInput" data-field="bloodSugar" />
+  </view>
+
+  <view class="form-group">
+    <text class="label">心率 bpm</text>
+    <input class="input" type="digit" placeholder="如：72" value="{{heartRate}}" bindinput="onInput" data-field="heartRate" />
+  </view>
+
+  <view class="form-group">
+    <text class="label">血氧 %</text>
+    <input class="input" type="digit" placeholder="如：98" value="{{spo2}}" bindinput="onInput" data-field="spo2" />
+  </view>
+
+  <view class="form-group">
+    <text class="label">今日步数</text>
+    <input class="input" type="number" placeholder="如：3000" value="{{steps}}" bindinput="onInput" data-field="steps" />
+  </view>
+
+  <view class="form-group">
+    <text class="label">备注（可选）</text>
+    <textarea class="textarea" placeholder="如：饭后测量、运动后等" value="{{notes}}" bindinput="onInput" data-field="notes" maxlength="200" />
+  </view>
+
+  <button class="btn-submit" bindtap="handleSubmit" loading="{{loading}}">提交</button>
+</view>

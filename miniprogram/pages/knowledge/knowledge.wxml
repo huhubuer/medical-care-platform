@@ -1,0 +1,35 @@
+<!-- pages/knowledge/knowledge.wxml -->
+<view class="container">
+  <view class="search-bar">
+    <input class="search-input" placeholder="搜索健康知识" value="{{keyword}}" bindinput="onKeywordInput" bindconfirm="search" />
+    <view class="search-btn" bindtap="search">搜索</view>
+  </view>
+
+  <view class="category-bar">
+    <view class="category-item {{activeCategory === '' ? 'active' : ''}}" bindtap="filterCategory" data-cat="">全部</view>
+    <view class="category-item {{activeCategory === '高血压' ? 'active' : ''}}" bindtap="filterCategory" data-cat="高血压">高血压</view>
+    <view class="category-item {{activeCategory === '糖尿病' ? 'active' : ''}}" bindtap="filterCategory" data-cat="糖尿病">糖尿病</view>
+    <view class="category-item {{activeCategory === '心脏病' ? 'active' : ''}}" bindtap="filterCategory" data-cat="心脏病">心脏病</view>
+    <view class="category-item {{activeCategory === '养生' ? 'active' : ''}}" bindtap="filterCategory" data-cat="养生">养生</view>
+  </view>
+
+  <view class="article-list">
+    <view class="article-card" wx:for="{{articles}}" wx:key="id" bindtap="goDetail" data-id="{{item.id}}">
+      <view class="article-info">
+        <text class="article-title">{{item.title}}</text>
+        <view class="article-meta">
+          <text class="article-source">{{item.source}}</text>
+          <text class="article-date">{{item.publish_date}}</text>
+        </view>
+      </view>
+      <text class="article-arrow">›</text>
+    </view>
+  </view>
+
+  <view class="loading" wx:if="{{loading}}">
+    <text class="loading-text">加载中...</text>
+  </view>
+  <view class="empty" wx:if="{{!loading && articles.length === 0}}">
+    <text class="empty-text">暂无文章</text>
+  </view>
+</view>

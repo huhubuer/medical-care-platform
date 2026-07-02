@@ -1,0 +1,54 @@
+<!-- pages/login/login.wxml -->
+<view class="container">
+  <!-- Logo区域 -->
+  <view class="logo-area">
+    <view class="logo-icon">🏥</view>
+    <text class="app-title">智慧医养</text>
+    <text class="app-subtitle">关爱每一位老人</text>
+  </view>
+
+  <!-- 登录表单 -->
+  <view class="form">
+    <view class="form-title">欢迎登录</view>
+    <view class="form-desc">请输入手机号，选择与老人的关系</view>
+
+    <view class="input-group">
+      <view class="input-box">
+        <text class="input-icon">📱</text>
+        <input
+          class="input"
+          type="number"
+          maxlength="11"
+          placeholder="请输入手机号"
+          value="{{phone}}"
+          bindinput="onPhoneInput"
+        />
+      </view>
+    </view>
+
+    <view class="input-group">
+      <view class="input-box">
+        <text class="input-icon">👤</text>
+        <picker
+          mode="selector"
+          range="{{relationOptions}}"
+          value="{{relationIndex}}"
+          bindchange="onRelationPick"
+        >
+          <view class="picker-text {{relation === '' ? 'placeholder' : ''}}">
+            {{relation !== '' ? relation : '请选择与老人的关系'}}
+            <text class="picker-arrow">▼</text>
+          </view>
+        </picker>
+      </view>
+    </view>
+
+    <button class="btn-login" bindtap="handleLogin" loading="{{loading}}">
+      登 录
+    </button>
+  </view>
+
+  <view class="tips">
+    <text class="tips-text">选择「本人」以老人身份登录查看自己的健康数据</text>
+  </view>
+</view>
