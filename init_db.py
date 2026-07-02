@@ -729,6 +729,78 @@ def make_scheduling_tasks():
     print(f'  [OK] 已生成 {task_count} 条示例工单 + {log_count} 条过程日志')
 
 
+def ensure_demo_dispatch_tasks():
+    """确保唐凤英1有3条演示工单（无论数据库是否已有其他工单），与小程序数据一致"""
+    elderly = Elderly.query.filter_by(name='唐凤英1').first()
+    if not elderly:
+        print('  ⚠ 未找到唐凤英1，跳过演示工单')
+        return
+
+    svc_emergency = ServiceType.query.filter_by(name='紧急呼叫响应').first()
+    svc_medical = ServiceType.query.filter_by(name='助医').first()
+    svc_psych = ServiceType.query.filter_by(name='心理陪护').first()
+    provider = ServiceProvider.query.first()
+
+    DEMO_TASKS = [
+        {
+            'task_no': 'DD202607020036',
+            'service_type': svc_emergency,
+            'status': 'completed',
+            'priority': 'high',
+            'scheduled_date': date(2026, 6, 25),
+            'scheduled_time_slot': '下午',
+            'remark': '小程序创建-演示工单',
+        },
+        {
+            'task_no': 'DD202607020037',
+            'service_type': svc_medical,
+            'status': 'completed',
+            'priority': 'normal',
+            'scheduled_date': date(2026, 6, 29),
+            'scheduled_time_slot': '上午',
+            'remark': '小程序创建-演示工单',
+        },
+        {
+            'task_no': 'DD202607020038',
+            'service_type': svc_psych,
+            'status': 'in_progress',
+            'priority': 'normal',
+            'scheduled_date': date(2026, 7, 2),
+            'scheduled_time_slot': '上午',
+            'remark': '小程序创建-演示工单',
+        },
+    ]
+
+    added = 0
+    for dt in DEMO_TASKS:
+        existing = SchedulingTask.query.filter_by(task_no=dt['task_no']).first()
+        if existing:
+            continue
+        task = SchedulingTask(
+            task_no=dt['task_no'],
+            elderly_id=elderly.id,
+            service_type_id=dt['service_type'].id,
+            provider_id=provider.id if provider else None,
+            status=dt['status'],
+            priority=dt['priority'],
+            scheduled_date=dt['scheduled_date'],
+            scheduled_time_slot=dt['scheduled_time_slot'],
+            address=elderly.address or '南山区科技园10栋301',
+            remark=dt['remark'],
+        )
+        if dt['status'] != 'pending' and provider:
+            task.assigned_at = datetime.now() - timedelta(days=7)
+        if dt['status'] in ('in_progress', 'completed'):
+            task.started_at = datetime.now() - timedelta(days=5)
+        if dt['status'] == 'completed':
+            task.completed_at = datetime.now() - timedelta(days=4)
+        db.session.add(task)
+        added += 1
+
+    if added:
+        print(f'  [OK] 为唐凤英1补充 {added} 条演示工单')
+
+
 def init_database():
     """主初始化函数（支持重复运行，已有数据自动跳过）"""
     with app.app_context():
@@ -791,6 +863,7 @@ def init_database():
         make_service_types()
         make_scheduling_models()
         make_scheduling_tasks()
+        ensure_demo_dispatch_tasks()
 
         # ── 预警数据：始终检查并补录 ───────────────────
         print('🔔 检查预警数据...')
