@@ -746,8 +746,9 @@ def ensure_today_health_records():
     elderly_list = Elderly.query.all()[:10]  # 只给前10位老人补今日记录
     added = 0
     for e in elderly_list:
-        has_hyper = '高血压' in (e.get_chronic_diseases or [])
-        has_dm = '糖尿病' in (e.get_chronic_diseases or [])
+        cd = e.get_chronic_diseases() or []
+        has_hyper = '高血压' in cd
+        has_dm = '糖尿病' in cd
         base_sys = 150 if has_hyper else 120
         base_sugar = 8.5 if has_dm else 5.2
         rec = HealthRecord(
@@ -885,9 +886,9 @@ def init_database():
             print('📊 生成健康记录（约3600条，180天）...')
             make_health_records(elderly_list, days=180)
 
-            print('📚 创建健康知识库文章...')
-            make_knowledge()
-            fix_knowledge_articles()  # 补充至30篇，修复source字段
+            # print('📚 创建健康知识库文章...')  # 已禁用：假文章不再生成
+            # make_knowledge()
+            # fix_knowledge_articles()  # 补充至30篇，修复source字段
 
             print('🏠 创建养老服务商...')
             make_service_providers(regions)
@@ -914,11 +915,11 @@ def init_database():
         print('🔔 检查预警数据...')
         make_warnings(force=force_warnings)
 
-        # ── 知识库数据：自动生成演示文章 ──────────────────
-        print('📚 检查知识库数据...')
-        if KnowledgeArticle.query.count() == 0:
-            make_knowledge()
-        fix_knowledge_articles()
+        # ── 知识库数据：已禁用，假文章不再自动生成 ──────────
+        # print('📚 检查知识库数据...')
+        # if KnowledgeArticle.query.count() == 0:
+        #     make_knowledge()
+        # fix_knowledge_articles()
 
         # ── 家属绑定 ────────────────────────────────
         print('👪 创建家属绑定...')

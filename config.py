@@ -110,7 +110,7 @@ class DevelopmentConfig(Config):
     DEBUG = False  # 关闭 debug 模式（提升 30-50% 性能，模板修改需手动重启 Flask）
     SQLALCHEMY_DATABASE_URI = (
         os.environ.get('DEV_DATABASE_URL') or
-        f'sqlite:///{os.path.join(BASE_DIR, "instance", "medical_care_dev.db")}'
+        'mysql+pymysql://root:123456@localhost:3306/medical_care?charset=utf8mb4'
     )
 
 

@@ -117,7 +117,7 @@ statusPie.setOption({
 let trendBar = echarts.init(document.getElementById('trendBar'));
 let dates = [], counts = [];
 {% for dt, cnt in daily_count %}
-dates.push('{{ dt[5:] }}');
+dates.push('{{ dt }}');
 counts.push({{ cnt }});
 {% endfor %}
 

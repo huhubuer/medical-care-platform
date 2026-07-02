@@ -355,6 +355,9 @@ def scheduling_analysis():
     ).filter(func.date(SchedulingTask.created_at) >= week_ago_str
     ).group_by('dt').all()
 
+    # 兼容 MySQL：func.date 返回 date 对象，转为 MM-DD 格式字符串
+    daily_count_str = [(d[0].strftime('%m-%d') if hasattr(d[0], 'strftime') else str(d[0])[5:], d[1]) for d in daily_count]
+
     # 服务商接单排行
     provider_rank = db.session.query(
         ServiceProvider.name,
@@ -369,7 +372,7 @@ def scheduling_analysis():
                            total=total,
                            completed=completed,
                            completion_rate=completion_rate,
-                           daily_count=daily_count,
+                           daily_count=daily_count_str,
                            provider_rank=provider_rank)
 
 

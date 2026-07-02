@@ -6,10 +6,16 @@ from datetime import datetime
 from flask import Blueprint, render_template
 from flask_login import login_required
 from sqlalchemy import desc, func
+from sqlalchemy.dialects import mysql
 
 from models.models import (Elderly, HealthRecord, HealthWarning,
                             MedicalInstitution)
 from utils.cache import cache
+
+
+def _ym_label(col):
+    """按月分组，兼容 MySQL / SQLite"""
+    return func.date_format(col, '%Y-%m').label('ym')
 
 dashboard_bp = Blueprint('dashboard', __name__)
 
@@ -31,11 +37,11 @@ def index():
     start_date = dt(dt.now().year, 1, 1)
     rows = (HealthWarning.query
             .with_entities(
-                func.strftime('%Y-%m', HealthWarning.created_at).label('ym'),
+                _ym_label(HealthWarning.created_at),
                 HealthWarning.is_resolved,
                 func.count(HealthWarning.id).label('cnt'))
             .filter(HealthWarning.created_at >= start_date)
-            .group_by(func.strftime('%Y-%m', HealthWarning.created_at), HealthWarning.is_resolved)
+            .group_by(_ym_label(HealthWarning.created_at), HealthWarning.is_resolved)
             .order_by('ym')
             .all())
 
