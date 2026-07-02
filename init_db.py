@@ -357,9 +357,9 @@ def make_warnings(force=False):
         eid = rec.elderly_id
         elderly_warning_order[eid] = elderly_warning_order.get(eid, 0) + 1
 
+        # 预警在健康记录上报后几分钟内触发（同步于健康数据上报时间）
         warn_time = rec.record_date + timedelta(
-            hours=random.randint(7, 19),
-            minutes=random.randint(0, 59)
+            minutes=random.randint(1, 10)
         )
 
         # 综合计算
@@ -1056,7 +1056,8 @@ def _generate_warnings_for_new_records():
                 'message': f'心率 {rec.heart_rate} bpm，{"偏快，建议关注心脏健康" if sev=="high" else "稍快，注意休息和情绪"}。'})
 
         for cand in entries:
-            warn_time = rec.record_date + timedelta(hours=random.randint(7, 19), minutes=random.randint(0, 59))
+            # 预警在健康记录上报后几分钟内触发，与健康数据时间同步
+            warn_time = rec.record_date + timedelta(minutes=random.randint(1, 10))
             w = HealthWarning(
                 elderly_id=rec.elderly_id,
                 record_id=rec.id,

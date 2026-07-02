@@ -6,7 +6,6 @@ from datetime import datetime
 from flask import Blueprint, render_template
 from flask_login import login_required
 from sqlalchemy import desc, func
-from sqlalchemy.dialects import mysql
 
 from models.models import (Elderly, HealthRecord, HealthWarning,
                             MedicalInstitution)
@@ -15,7 +14,12 @@ from utils.cache import cache
 
 def _ym_label(col):
     """按月分组，兼容 MySQL / SQLite"""
-    return func.date_format(col, '%Y-%m').label('ym')
+    from flask import current_app
+    uri = current_app.config.get('SQLALCHEMY_DATABASE_URI', '')
+    if 'sqlite' in uri:
+        return func.strftime('%Y-%m', col).label('ym')
+    else:
+        return func.date_format(col, '%Y-%m').label('ym')
 
 dashboard_bp = Blueprint('dashboard', __name__)
 

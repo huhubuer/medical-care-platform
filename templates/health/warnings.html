@@ -74,7 +74,7 @@
           </button>
           {% else %}
           <span style="font-size:11px;color:#999;">
-            {{ w.resolved_at.strftime('%m-%d') if w.resolved_at else '' }}
+            处置于 {{ w.resolved_at.strftime('%m-%d %H:%M') if w.resolved_at else '—' }}
           </span>
           {% endif %}
         </td>
