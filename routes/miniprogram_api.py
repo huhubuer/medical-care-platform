@@ -13,7 +13,7 @@ from sqlalchemy import desc, func
 
 from models.models import (Elderly, FamilyMember, FamilyViewLog,
                          HealthRecord, HealthWarning, KnowledgeArticle,
-                         SchedulingTask, ServiceType, db)
+                         SchedulingProcessLog, SchedulingTask, ServiceType, db)
 
 mp_bp = Blueprint('miniprogram', __name__)
 
@@ -599,6 +599,19 @@ def create_dispatch():
         remark=remark,
     )
     db.session.add(task)
+    db.session.flush()  # 获取 task.id
+
+    # 同步写入过程日志，确保调度过程跟踪可见
+    log = SchedulingProcessLog(
+        task_id=task.id,
+        from_status=None,
+        to_status='pending',
+        operator_id=getattr(user_obj, 'id', 0),
+        operator_name=getattr(user_obj, 'name', '小程序用户') if hasattr(user_obj, 'name') else '小程序用户',
+        action='创建',
+        note=f'小程序创建工单{remark and ("：" + remark) or ""}',
+    )
+    db.session.add(log)
     db.session.commit()
 
     return jsonify({'code': 0, 'msg': '工单创建成功', 'data': {'id': task.id, 'task_no': task.task_no}})
