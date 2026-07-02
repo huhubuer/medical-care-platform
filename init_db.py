@@ -9,6 +9,7 @@ import os
 import json
 import random
 from datetime import datetime, date, timedelta
+from sqlalchemy import desc
 
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -275,8 +276,9 @@ def make_warnings(force=False):
     """基于健康记录生成预警，按月均匀分布，综合因素决定状态"""
     existing = HealthWarning.query.count()
     if existing > 0 and not force:
-        print(f'  ✓ 预警数据已存在（{existing}条），跳过。需要重建请用 --force-warnings 或 --force-records')
+        print(f'  [OK] 预警数据已存在（{existing}条），跳过。需要重建请用 --force-warnings 或 --force-records')
         return
+
     if force and existing > 0:
         HealthWarning.query.delete()
         db.session.flush()
@@ -288,7 +290,7 @@ def make_warnings(force=False):
         print('  ⚠ 无健康记录，跳过预警生成')
         return
 
-    THRESHOLDS = {'systolic_bp': 140, 'blood_sugar': 7.0, 'spo2': 95}
+    THRESHOLDS = {'systolic_bp': 130, 'blood_sugar': 6.1, 'spo2': 95, 'heart_rate': 100}
 
     # ━━━ 第1步：收集所有超阈值记录，按(月份,老人)分组 ━━━
     # 结构：{(month_key, elderly_id): [(record, candidate_dict), ...]}
@@ -298,25 +300,38 @@ def make_warnings(force=False):
         eid = rec.elderly_id
 
         entries = []
-        # 血压
+        # 血压（扩大阈值至130，分级更细）
         if rec.systolic_bp and rec.systolic_bp >= THRESHOLDS['systolic_bp']:
-            sev = 'critical' if rec.systolic_bp >= 160 else 'medium'
+            if rec.systolic_bp >= 160:
+                sev = 'critical'
+            elif rec.systolic_bp >= 140:
+                sev = 'medium'
+            else:
+                sev = 'low'
             entries.append({
                 'type': 'high_bp', 'severity': sev,
-                'message': f'收缩压 {rec.systolic_bp} mmHg，超过正常范围，请及时关注！'
+                'message': f'收缩压 {rec.systolic_bp} mmHg，{"危急" if sev=="critical" else "超过正常范围" if sev in ("medium","high") else "处于临界值"}，请{"立即关注" if sev=="critical" else "关注饮食和休息" if sev=="low" else "及时关注"}！'
             })
-        # 血糖
+        # 血糖（扩大阈值至6.1，分级更细）
         if rec.blood_sugar and rec.blood_sugar >= THRESHOLDS['blood_sugar']:
+            sev = 'medium' if rec.blood_sugar >= 7.0 else 'low'
             entries.append({
-                'type': 'high_sugar', 'severity': 'medium',
-                'message': f'空腹血糖 {rec.blood_sugar} mmol/L，偏高，建议复查饮食。'
+                'type': 'high_sugar', 'severity': sev,
+                'message': f'血糖 {rec.blood_sugar} mmol/L，{"偏高" if sev=="medium" else "处于临界值"}，建议{"复查饮食" if sev=="medium" else "适当控制饮食"}。'
             })
         # 血氧
         if rec.spo2 and rec.spo2 < THRESHOLDS['spo2']:
             sev = 'critical' if rec.spo2 < 90 else 'high'
             entries.append({
                 'type': 'low_spo2', 'severity': sev,
-                'message': f'血氧饱和度 {rec.spo2}%，低于安全阈值，请立即处置！'
+                'message': f'血氧饱和度 {rec.spo2}%，{"低于安全阈值，请立即处置" if sev=="critical" else "偏低，建议密切观察"}！'
+            })
+        # 心率（新增低危指标）
+        if rec.heart_rate and rec.heart_rate > THRESHOLDS['heart_rate']:
+            sev = 'high' if rec.heart_rate > 120 else 'low'
+            entries.append({
+                'type': 'arrhythmia', 'severity': sev,
+                'message': f'心率 {rec.heart_rate} bpm，{"偏快，建议关注心脏健康" if sev=="high" else "稍快，注意休息和情绪"}。'
             })
 
         if entries:
@@ -374,7 +389,7 @@ def make_warnings(force=False):
 
     db.session.add_all(warnings_all)
     resolved_cnt = sum(1 for w in warnings_all if w.is_resolved)
-    print(f'  ✓ 已生成 {len(warnings_all)} 条预警（已处理 {resolved_cnt}，'
+    print(f'  [OK] 已生成 {len(warnings_all)} 条预警（已处理 {resolved_cnt}，'
           f'未处理 {len(warnings_all)-resolved_cnt}）')
 
 
@@ -551,7 +566,7 @@ def make_service_types():
     for name, cat, dur in items:
         if not ServiceType.query.filter_by(name=name).first():
             db.session.add(ServiceType(name=name, category=cat, estimated_duration=dur, is_active=True))
-    print('  ✓ 服务类型基础数据已创建')
+        print('  [OK] 服务类型基础数据已创建')
 
 
 # ─── 调度系统：默认调度模型 ──────────────────────────────────────
@@ -582,14 +597,14 @@ def make_scheduling_models():
             weight_workload=0.2,
             is_active=False
         ))
-        print('  ✓ 默认调度模型已创建')
+        print('  [OK] 默认调度模型已创建')
 
 
 # ─── 调度系统：示例工单数据 ──────────────────────────────────────
 def make_scheduling_tasks():
     """创建示例调度工单（含过程日志），支持重复运行"""
     if SchedulingTask.query.count() > 0:
-        print('  ✓ 示例工单数据已存在，跳过')
+        print('  [OK] 示例工单数据已存在，跳过')
         return
 
     elderly_list = Elderly.query.limit(40).all()
@@ -711,7 +726,7 @@ def make_scheduling_tasks():
             db.session.add(log4)
             log_count += 1
 
-    print(f'  ✓ 已生成 {task_count} 条示例工单 + {log_count} 条过程日志')
+    print(f'  [OK] 已生成 {task_count} 条示例工单 + {log_count} 条过程日志')
 
 
 def init_database():
@@ -783,7 +798,7 @@ def init_database():
 
         # ── 知识库数据：已由爬虫单独导入，此处不再自动补录 ──
         # fix_knowledge_articles()  # 已停用：避免将假数据标记为"爬虫采集"
-        print('  ✓ 知识库数据由爬虫维护，跳过自动补录')
+        print('  [OK] 知识库数据由爬虫维护，跳过自动补录')
 
         # ── 家属绑定 ────────────────────────────────
         print('👪 创建家属绑定...')
@@ -810,5 +825,138 @@ def init_database():
         print('📱 小程序家属测试：13800000001~13800000005')
 
 
+def append_daily_records():
+    """为所有老人追加新一天的健康记录，并生成对应预警（增量更新）"""
+    with app.app_context():
+        elderly_list = Elderly.query.all()
+        if not elderly_list:
+            print('⚠ 无老人档案，无法追加数据')
+            return
+
+        today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        records_added = 0
+
+        for e in elderly_list:
+            # 取该老人最新记录日期
+            latest = HealthRecord.query.filter_by(elderly_id=e.id)\
+                        .order_by(desc(HealthRecord.record_date)).first()
+            base_date = latest.record_date if latest else today
+            # 新记录日期 = 最新记录日期 + 1 天（确保不会重复当天）
+            new_date = base_date + timedelta(days=1)
+            # 如果新日期已经是今天或未来，跳到明天
+            if new_date.date() >= today.date():
+                new_date = today + timedelta(days=1)
+
+            # 基于老人慢性病情况调整基线
+            has_hyper = '高血压' in (e.get_chronic_diseases() or [])
+            has_dm = '糖尿病' in (e.get_chronic_diseases() or [])
+
+            base_sys = 150 if has_hyper else 120
+            base_sugar = 8.5 if has_dm else 5.2
+
+            sys_bp = round(base_sys + random.gauss(0, 8), 1)
+            dias_bp = round(sys_bp * 0.65 + random.gauss(0, 4), 1)
+            sugar = round(base_sugar + random.gauss(0, 0.6), 1)
+            hr = round(random.gauss(75, 6), 0)
+            temp = round(36.5 + random.gauss(0, 0.25), 1)
+            spo2 = round(random.gauss(97, 1.2), 1)
+            spo2 = max(88.0, min(100.0, spo2))
+            weight = round(random.gauss(65, 8), 1)
+            height = round(random.gauss(165, 8), 1)
+            bmi = round(weight / (height / 100) ** 2, 1)
+
+            rec = HealthRecord(
+                elderly_id=e.id,
+                record_date=new_date.replace(
+                    hour=random.randint(6, 21),
+                    minute=random.randint(0, 59),
+                    second=random.randint(0, 59)
+                ),
+                source=random.choice(['device', 'device', 'device', 'manual', 'hospital']),
+                systolic_bp=sys_bp,
+                diastolic_bp=dias_bp,
+                heart_rate=hr,
+                blood_sugar=sugar,
+                body_temp=temp,
+                weight=weight,
+                height=height,
+                bmi=bmi,
+                spo2=spo2,
+                steps=random.randint(500, 8000),
+                device_id=e.device_id
+            )
+            db.session.add(rec)
+            records_added += 1
+
+        db.session.flush()
+        print(f'  [OK] 已追加 {records_added} 条新健康记录（日期：{new_date.strftime("%Y-%m-%d")}）')
+
+        # 基于新记录生成预警（复用 make_warnings 逻辑，但只处理新记录）
+        _generate_warnings_for_new_records()
+        db.session.commit()
+
+
+def _generate_warnings_for_new_records():
+    """仅为最新追加的记录生成预警"""
+    from sqlalchemy import desc, func
+
+    # 只取最新追加的一天记录（即最新一批记录）
+    latest_batch = HealthRecord.query.order_by(desc(HealthRecord.record_date)).first()
+    if not latest_batch:
+        return
+    latest_date = latest_batch.record_date.date()
+
+    new_records = HealthRecord.query.filter(
+        func.date(HealthRecord.record_date) == latest_date
+    ).all()
+
+    THRESHOLDS = {'systolic_bp': 130, 'blood_sugar': 6.1, 'spo2': 95, 'heart_rate': 100}
+    warnings_added = 0
+
+    for rec in new_records:
+        entries = []
+        if rec.systolic_bp and rec.systolic_bp >= THRESHOLDS['systolic_bp']:
+            if rec.systolic_bp >= 160:
+                sev = 'critical'
+            elif rec.systolic_bp >= 140:
+                sev = 'medium'
+            else:
+                sev = 'low'
+            entries.append({'type': 'high_bp', 'severity': sev,
+                'message': f'收缩压 {rec.systolic_bp} mmHg，{"危急" if sev=="critical" else "超过正常范围" if sev in ("medium","high") else "处于临界值"}，请{"立即关注" if sev=="critical" else "关注饮食和休息" if sev=="low" else "及时关注"}！'})
+        if rec.blood_sugar and rec.blood_sugar >= THRESHOLDS['blood_sugar']:
+            sev = 'medium' if rec.blood_sugar >= 7.0 else 'low'
+            entries.append({'type': 'high_sugar', 'severity': sev,
+                'message': f'血糖 {rec.blood_sugar} mmol/L，{"偏高" if sev=="medium" else "处于临界值"}，建议{"复查饮食" if sev=="medium" else "适当控制饮食"}。'})
+        if rec.spo2 and rec.spo2 < THRESHOLDS['spo2']:
+            sev = 'critical' if rec.spo2 < 90 else 'high'
+            entries.append({'type': 'low_spo2', 'severity': sev,
+                'message': f'血氧饱和度 {rec.spo2}%，{"低于安全阈值，请立即处置" if sev=="critical" else "偏低，建议密切观察"}！'})
+        if rec.heart_rate and rec.heart_rate > THRESHOLDS['heart_rate']:
+            sev = 'high' if rec.heart_rate > 120 else 'low'
+            entries.append({'type': 'arrhythmia', 'severity': sev,
+                'message': f'心率 {rec.heart_rate} bpm，{"偏快，建议关注心脏健康" if sev=="high" else "稍快，注意休息和情绪"}。'})
+
+        for cand in entries:
+            warn_time = rec.record_date + timedelta(hours=random.randint(7, 19), minutes=random.randint(0, 59))
+            w = HealthWarning(
+                elderly_id=rec.elderly_id,
+                record_id=rec.id,
+                warning_type=cand['type'],
+                severity=cand['severity'],
+                message=cand['message'],
+                is_resolved=False,
+                created_at=warn_time,
+                resolved_at=None,
+            )
+            db.session.add(w)
+            warnings_added += 1
+
+    print(f'  [OK] 基于新记录生成 {warnings_added} 条预警')
+
+
 if __name__ == '__main__':
-    init_database()
+    if '--append-daily' in sys.argv:
+        append_daily_records()
+    else:
+        init_database()
