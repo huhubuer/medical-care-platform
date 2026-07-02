@@ -185,19 +185,19 @@
 
   {% if current_user.is_authenticated and current_user.role == 'admin' %}
   <div class="nav-section-label">决策调度</div>
-  <a class="nav-link {% if request.endpoint and request.endpoint.startswith('scheduling.') %}active{% endif %}"
+  <a class="nav-link {% if request.endpoint == 'scheduling.scheduling_analysis' %}active{% endif %}"
      href="{{ url_for('scheduling.scheduling_analysis') }}">
     <i class="bi bi-bar-chart-line-fill"></i> 调度决策分析
   </a>
-  <a class="nav-link {% if request.endpoint and request.endpoint.startswith('scheduling.tasks_list') %}active{% endif %}"
+  <a class="nav-link {% if request.endpoint == 'scheduling.tasks_list' %}active{% endif %}"
      href="{{ url_for('scheduling.tasks_list') }}">
     <i class="bi bi-clipboard-check-fill"></i> 调度任务管理
   </a>
-  <a class="nav-link {% if request.endpoint and request.endpoint.startswith('scheduling.process_list') %}active{% endif %}"
+  <a class="nav-link {% if request.endpoint == 'scheduling.process_list' %}active{% endif %}"
      href="{{ url_for('scheduling.process_list') }}">
     <i class="bi bi-clock-history"></i> 调度过程跟踪
   </a>
-  <a class="nav-link {% if request.endpoint and request.endpoint.startswith('scheduling.basedata') %}active{% endif %}"
+  <a class="nav-link {% if request.endpoint == 'scheduling.basedata' %}active{% endif %}"
      href="{{ url_for('scheduling.basedata') }}">
     <i class="bi bi-database-fill-gear"></i> 基础与模型管理
   </a>
