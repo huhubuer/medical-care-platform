@@ -90,6 +90,32 @@ def create_app(config_name: str = 'default') -> Flask:
 
     db.init_app(app)
 
+    # 自动迁移：补全缺失的数据库列（避免队友拉代码后报错）
+    def _auto_migrate():
+        import sqlite3
+        db_path = app.config.get('SQLALCHEMY_DATABASE_URI', '').replace('sqlite:///', '')
+        if not db_path or not os.path.exists(db_path):
+            return
+        conn = sqlite3.connect(db_path)
+        c = conn.cursor()
+        cols = {d[1] for d in c.execute('PRAGMA table_info(elderly)').fetchall()}
+        migrations = {
+            'token': "ALTER TABLE elderly ADD COLUMN token VARCHAR(64)",
+            'token_expire': "ALTER TABLE elderly ADD COLUMN token_expire DATETIME",
+        }
+        for col, sql in migrations.items():
+            if col not in cols:
+                try:
+                    c.execute(sql)
+                    app.logger.info('自动迁移: 添加 elderly.%s 列', col)
+                except Exception as e:
+                    app.logger.warning('添加列 %s 失败(可能已存在): %s', col, e)
+        conn.commit()
+        conn.close()
+
+    with app.app_context():
+        _auto_migrate()
+
     # 初始化缓存
     from utils.cache import init_cache
     init_cache(app)
