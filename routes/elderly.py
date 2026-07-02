@@ -82,17 +82,27 @@ def download_report(eid):
     records = elderly.health_records.limit(30).all()
     records_df = _records_to_df(records)
 
-    # 调预测模型
+    # 调预测模型（确保所有值为有效数字，避免NaN）
     latest = records_df.iloc[0].to_dict() if not records_df.empty else {}
+
+    def _safe(val, default):
+        try:
+            v = float(val)
+            if v != v:  # NaN check
+                return default
+            return v
+        except (TypeError, ValueError):
+            return default
+
     risk = predict_risk({
-        'age': elderly.age,
-        'systolic_bp': latest.get('systolic_bp', 130),
-        'diastolic_bp': latest.get('diastolic_bp', 85),
-        'blood_sugar': latest.get('blood_sugar', 6.0),
-        'heart_rate': latest.get('heart_rate', 75),
-        'spo2': latest.get('spo2', 97),
-        'bmi': latest.get('bmi', 24),
-        'steps': latest.get('steps', 3000),
+        'age': elderly.age or 70,
+        'systolic_bp': _safe(latest.get('systolic_bp'), 130),
+        'diastolic_bp': _safe(latest.get('diastolic_bp'), 85),
+        'blood_sugar': _safe(latest.get('blood_sugar'), 6.0),
+        'heart_rate': _safe(latest.get('heart_rate'), 75),
+        'spo2': _safe(latest.get('spo2'), 97),
+        'bmi': _safe(latest.get('bmi'), 24),
+        'steps': _safe(latest.get('steps'), 3000),
     })
 
     exporter = ReportExporter()
