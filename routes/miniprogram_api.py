@@ -604,10 +604,10 @@ def create_dispatch():
     # 同步写入过程日志，确保调度过程跟踪可见
     log = SchedulingProcessLog(
         task_id=task.id,
-        from_status=None,
+        from_status='',
         to_status='pending',
-        operator_id=getattr(user_obj, 'id', 0),
-        operator_name=getattr(user_obj, 'name', '小程序用户') if hasattr(user_obj, 'name') else '小程序用户',
+        operator_id=43,  # 系统管理员用户ID
+        operator_name='小程序用户',
         action='创建',
         note=f'小程序创建工单{remark and ("：" + remark) or ""}',
     )
