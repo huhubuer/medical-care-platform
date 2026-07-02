@@ -729,6 +729,49 @@ def make_scheduling_tasks():
     print(f'  [OK] 已生成 {task_count} 条示例工单 + {log_count} 条过程日志')
 
 
+def ensure_today_health_records():
+    """确保有今天的健康记录（小程序演示数据），使仪表盘「今日健康记录」>0"""
+    from sqlalchemy import desc as sql_desc
+    # 取最新一条记录日期
+    latest = HealthRecord.query.order_by(sql_desc(HealthRecord.record_date)).first()
+    if not latest:
+        return
+    latest_date = latest.record_date.date()
+    today = date.today()
+    gap = (today - latest_date).days
+
+    if gap <= 2:
+        return  # 已有近期记录，无需补
+
+    elderly_list = Elderly.query.all()[:10]  # 只给前10位老人补今日记录
+    added = 0
+    for e in elderly_list:
+        has_hyper = '高血压' in (e.get_chronic_diseases or [])
+        has_dm = '糖尿病' in (e.get_chronic_diseases or [])
+        base_sys = 150 if has_hyper else 120
+        base_sugar = 8.5 if has_dm else 5.2
+        rec = HealthRecord(
+            elderly_id=e.id,
+            record_date=datetime.now().replace(
+                hour=random.randint(7, 19),
+                minute=random.randint(0, 59)
+            ),
+            source='wechat',
+            systolic_bp=round(base_sys + random.gauss(0, 8), 1),
+            diastolic_bp=round((base_sys + random.gauss(0, 8)) * 0.65, 1),
+            heart_rate=round(random.gauss(75, 6), 0),
+            blood_sugar=round(base_sugar + random.gauss(0, 0.6), 1),
+            body_temp=round(36.5 + random.gauss(0, 0.25), 1),
+            spo2=round(max(88, min(100, random.gauss(97, 1.5))), 1),
+            steps=random.randint(500, 8000),
+            device_id=e.device_id,
+        )
+        db.session.add(rec)
+        added += 1
+
+    print(f'  [OK] 补充 {added} 条今日健康记录（来源：wechat）')
+
+
 def ensure_demo_dispatch_tasks():
     """确保唐凤英1有3条演示工单（无论数据库是否已有其他工单），与小程序数据一致"""
     elderly = Elderly.query.filter_by(name='唐凤英1').first()
@@ -864,6 +907,7 @@ def init_database():
         make_service_types()
         make_scheduling_models()
         make_scheduling_tasks()
+        ensure_today_health_records()
         ensure_demo_dispatch_tasks()
 
         # ── 预警数据：始终检查并补录 ───────────────────
