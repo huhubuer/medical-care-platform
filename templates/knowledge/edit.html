@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}新增文章 - 健康知识库{% endblock %}
+{% block page_title %}新增文章{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-12">
+    <div class="chart-card p-4">
+      <h5 class="mb-3" style="color:#1a237e;font-weight:700;">
+        <i class="bi bi-pencil-square me-1"></i>发布新文章
+      </h5>
+      <form method="post" action="{{ url_for('knowledge.create') }}">
+        <div class="row g-3">
+          <div class="col-md-8">
+            <label class="form-label" style="font-size:13px;">文章标题 <span class="text-danger">*</span></label>
+            <input type="text" name="title" class="form-control" required
+                   value="{{ form.title or '' }}" maxlength="200">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" style="font-size:13px;">分类 <span class="text-danger">*</span></label>
+            <select name="category" class="form-select" required>
+              {% set cats = ['高血压','糖尿病','心脑血管','老年保健','营养饮食','中医养生','运动健身','心理健康','用药指导','康复护理'] %}
+              <option value="">请选择</option>
+              {% for c in cats %}
+                <option value="{{ c }}" {% if form.category == c %}selected{% endif %}>{{ c }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label" style="font-size:13px;">摘要</label>
+            <input type="text" name="summary" class="form-control" maxlength="500"
+                   value="{{ form.summary or '' }}" placeholder="留空将自动截取正文前 120 字">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" style="font-size:13px;">来源</label>
+            <input type="text" name="source" class="form-control" maxlength="100"
+                   value="{{ form.source or '管理员录入' }}">
+          </div>
+          <div class="col-12">
+            <label class="form-label" style="font-size:13px;">标签</label>
+            <input type="text" name="tags" class="form-control" maxlength="200"
+                   value="{{ form.tags or '' }}" placeholder="用逗号分隔,例如:高血压,饮食,老年">
+          </div>
+          <div class="col-12">
+            <label class="form-label" style="font-size:13px;">正文内容 <span class="text-danger">*</span></label>
+            <textarea name="content" class="form-control" rows="14" required
+                      placeholder="支持换行;数字编号如 1. 或 1、 将自动加粗">{{ form.content or '' }}</textarea>
+          </div>
+        </div>
+        <div class="mt-4 d-flex gap-2">
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-circle me-1"></i>发布
+          </button>
+          <a href="{{ url_for('knowledge.index') }}" class="btn btn-outline-secondary">取消</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

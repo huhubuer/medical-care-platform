@@ -72,17 +72,21 @@ def make_regions():
 
 
 def make_institutions(regions):
-    """创建医疗机构样本"""
+    """创建医疗机构样本(全部归属同一省份)"""
     insts = []
-    names = ['广州市天河区人民医院', '深圳市南山区医院', '北京朝阳医院',
-             '上海浦东医院', '成都市锦江区卫生院',
+    # 全部改为广东省内的机构
+    names = ['广州市天河区人民医院', '深圳市南山区医院', '广州市越秀区中心医院',
+             '深圳市福田区人民医院', '广州市天河区中医院',
              '天河区社区卫生服务中心', '越秀区养老服务中心',
-             '海淀区康复医院', '浦东康复护理院', '武侯区养老中心']
+             '深圳市南山区康复医院', '广州康复护理院', '福田区养老中心']
+    # 只取广东省的区域
+    gd_regions = [r for r in regions if r.province == '广东省']
+    region_pool = gd_regions if gd_regions else regions
     for i, (nm, (lvl, tp)) in enumerate(zip(names, INST_TYPES * 3)):
         inst = MedicalInstitution(
             name=nm, inst_type=tp, level=lvl,
             address=f'{nm}路{random.randint(1,200)}号',
-            region_id=regions[i % len(regions)].id,
+            region_id=region_pool[i % len(region_pool)].id,
             phone=f'020-{random.randint(10000000,99999999)}',
             longitude=round(113.0 + random.uniform(0, 3), 4),
             latitude=round(23.0 + random.uniform(0, 2), 4),
