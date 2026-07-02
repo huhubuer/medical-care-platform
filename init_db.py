@@ -842,8 +842,9 @@ def init_database():
             print('📊 生成健康记录（约3600条，180天）...')
             make_health_records(elderly_list, days=180)
 
-            print('📚 知识库文章已由爬虫单独导入，此处不再自动生成')
-            # make_knowledge()  # 已停用：避免产生虚假文章，真实文章由 real_crawler.py 爬取入库
+            print('📚 创建健康知识库文章...')
+            make_knowledge()
+            fix_knowledge_articles()  # 补充至30篇，修复source字段
 
             print('🏠 创建养老服务商...')
             make_service_providers(regions)
@@ -869,9 +870,11 @@ def init_database():
         print('🔔 检查预警数据...')
         make_warnings(force=force_warnings)
 
-        # ── 知识库数据：已由爬虫单独导入，此处不再自动补录 ──
-        # fix_knowledge_articles()  # 已停用：避免将假数据标记为"爬虫采集"
-        print('  [OK] 知识库数据由爬虫维护，跳过自动补录')
+        # ── 知识库数据：自动生成演示文章 ──────────────────
+        print('📚 检查知识库数据...')
+        if KnowledgeArticle.query.count() == 0:
+            make_knowledge()
+        fix_knowledge_articles()
 
         # ── 家属绑定 ────────────────────────────────
         print('👪 创建家属绑定...')
