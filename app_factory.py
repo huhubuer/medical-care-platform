@@ -121,6 +121,16 @@ def create_app(config_name: str = 'default') -> Flask:
                 resp.headers['Cache-Control'] = 'public, max-age=86400'  # 1天
             return resp
 
+    # 动态页面禁用浏览器缓存 —— 防止切换用户后显示旧角色页面
+    @app.after_request
+    def _no_cache_dynamic(resp):
+        from flask import request
+        if not request.path.startswith('/static/'):
+            resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+            resp.headers['Pragma'] = 'no-cache'
+            resp.headers['Expires'] = '0'
+        return resp
+
     # Flask-Login 配置
     login_manager = LoginManager(app)
     login_manager.login_view = 'auth.login'

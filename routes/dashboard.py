@@ -16,7 +16,6 @@ dashboard_bp = Blueprint('dashboard', __name__)
 
 @dashboard_bp.route('/dashboard')
 @login_required
-@cache.cached(timeout=60)  # 仪表盘数据缓存 60 秒，避免每次切换都跑全量查询
 def index():
     """主仪表盘 - Flask + Jinja2 模板渲染"""
     total_elderly = Elderly.query.count()
